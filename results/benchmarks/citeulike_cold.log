@@ -1,0 +1,10 @@
+# citeulike — Cold-Start Item Benchmark (20% unseen items, all-item ranking)
+
+| Model | NDCG@10 | NDCG@20 | Recall@10 | Recall@20 | Train (s) | Test (s) |
+|---|---:|---:|---:|---:|---:|---:|
+| ContentCosine | 0.0129 | 0.0175 | 0.0159 | 0.0286 | 0.0137 | 0.5412 |
+| ContentRidge | 0.0262 | 0.0308 | 0.0264 | 0.0442 | 0.0211 | 0.5553 |
+| VBPR | 0.0081 | 0.0070 | 0.0030 | 0.0052 | 24.6071 | 0.6403 |
+| AMR | 0.0128 | 0.0146 | 0.0103 | 0.0191 | 31.2384 | 0.6364 |
+| ContentVAE_hybrid | 0.0222 | 0.0280 | 0.0214 | 0.0429 | 13.8358 | 1.8433 |
+| ContentVAE_content | 0.0288 | 0.0327 | 0.0289 | 0.0454 | 14.8315 | 0.6508 |

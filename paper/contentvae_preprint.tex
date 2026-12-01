@@ -1,0 +1,147 @@
+\documentclass[11pt,letterpaper]{article}
+\usepackage[margin=0.85in]{geometry}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{hyperref}
+\usepackage{xcolor}
+\usepackage{fancyhdr}
+
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{\small ContentVAE --- Preprint}
+\rhead{\small Ramagundam \& Karne}
+\cfoot{\thepage}
+
+\title{\textbf{ContentVAE: Whitened Residual Content-Aware Variational Autoencoder for Warm-Start and Cold-Start Top-N Recommendation}}
+
+\author{
+  Shashishekhar Ramagundam \\
+  Comcast \\
+  \texttt{shashishekharramagundam@gmail.com}
+  \and
+  Niharika Karne \\
+  Amtrak \\
+  \texttt{niharika45@gmail.com}
+}
+\date{December 1, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We introduce \textbf{ContentVAE}, a whitened residual content-aware multinomial variational autoencoder (Mult-VAE) for implicit-feedback top-N recommendation that natively scores both warm-start and strictly unseen (cold-start) items. ContentVAE addresses three key failure modes of content-augmented collaborative VAEs: (i) anisotropy in pretrained sentence-transformer embeddings, mitigated via leak-free ZCA/ridge whitening fitted strictly on training items; (ii) collaborative shortcutting during hybrid training, mitigated via a dual-stream user encoder, a LayerNorm-GELU residual content tower, zero-initialized collaborative item residuals with Bernoulli identity masking, and a cosine-scaled multinomial decoder; and (iii) score-scale mismatch between warm and unseen items, resolved via a calibrated inductive collaborative-content linear bridge with adaptive degree-scaled regularization. Across four open-source benchmarks spanning academic articles (CiteULike-a), dense and large-scale movies (MovieLens 100K and 1M), and ultra-sparse fashion e-commerce (Amazon Clothing), ContentVAE outperforms every evaluated Cornac collaborative and content-aware baseline (\texttt{MostPop}, \texttt{BPR}, \texttt{ItemKNN}, \texttt{BiVAECF}, \texttt{BiVAECF\_CAP}, \texttt{VBPR}, \texttt{AMR}, \texttt{VMF}, \texttt{VAECF}, and \texttt{EASE}$^R$) on warm-start NDCG@10---achieving \textbf{0.2536} on CiteULike-a (+8.3\% over tuned \texttt{EASE}$^R$, +129.3\% over \texttt{BiVAECF\_CAP}), \textbf{0.2989} on MovieLens 100K, \textbf{0.3346} on MovieLens 1M (+14.0\% over \texttt{VAECF}, +36.6\% over \texttt{AMR}), and \textbf{0.1231} on Amazon Clothing (+24.1\% over \texttt{EASE}$^R$, +64.6\% over \texttt{VBPR}). Under strict 20\% unseen-item cold-start evaluation with all-item ranking, ContentVAE surpasses both Cornac's cold-start content models (+43.4\% to +168.9\% over \texttt{AMR}) and strong ridge-regression baselines (+1.0\% to +81.8\% over \texttt{ContentRidge}), while training 11--13$\times$ faster than \texttt{AMR} on MovieLens 1M. An Apache-2.0 Cornac-compatible implementation is released.
+\end{abstract}
+
+\section{Introduction}
+Collaborative filtering (CF) models based on variational autoencoders---notably the Multinomial Variational Autoencoder (Mult-VAE)~\cite{liang2018variational}---and closed-form linear autoencoders such as EASE$^R$~\cite{steck2019ease} deliver strong top-N ranking accuracy when every catalog item has accumulated historical interactions. However, models that parameterize items solely by free identity vectors cannot score items absent from the training interaction matrix. This item cold-start problem~\cite{schein2002methods,bobadilla2013survey} is ubiquitous in streaming media, digital publishing, and e-commerce catalogs where new titles and products enter continuously.
+
+We present \textbf{ContentVAE}, a unified Cornac-compatible architecture combining four synergistic mechanisms: (1) leak-free ZCA/ridge feature whitening fitted strictly on training items; (2) a dual-stream user encoder paired with a LayerNorm-GELU residual content tower, zero-initialized Bernoulli-masked collaborative item residuals, and a cosine-scaled multinomial decoder; (3) a calibrated collaborative-content linear bridge with adaptive degree-scaled regularization; and (4) a single masking parameter $p$ governing hybrid ($p=0.3$) and content-only ($p=1.0$) operating modes.
+
+\section{Related Work}
+Liang et al.~\cite{liang2018variational} introduced Mult-VAE with a multinomial likelihood and KL annealing, followed by RecVAE~\cite{shenbin2020recvae} and bilateral variational inference in BiVAE~\cite{truong2021bivae} (including content-augmented priors, \texttt{BiVAECF\_CAP}). Steck~\cite{steck2019ease} showed that closed-form zero-diagonal Gram inversion (EASE$^R$) rivals deep CF models. For cold-start and content-aware recommendation, hybrid approaches such as Collaborative Topic Regression~\cite{wang2011ctr}, Factorization Machines~\cite{rendle2010fm}, VBPR~\cite{he2016vbpr}, AMR~\cite{tang2020amr}, and DropoutNet~\cite{volkovs2017dropoutnet} incorporate item features or stochastic ID masking. Sentence transformers~\cite{reimers2019sbert} (\texttt{all-MiniLM-L6-v2}) produce compact 384-d semantic representations that benefit strongly from whitening prior to inner-product scoring.
+
+\section{Method}
+Let $\mathbf{X} \in \{0,1\}^{U \times I_{\text{tr}}}$ denote binary implicit interactions over $U$ users and $I_{\text{tr}}$ training items, and let $\mathbf{F} \in \mathbb{R}^{I_{\text{tot}} \times D}$ denote dense content embeddings covering both training and strictly unseen cold items ($I_{\text{tr}} \le i < I_{\text{tot}}$).
+
+\subsection{Leak-Free ZCA/Ridge Feature Whitening}
+Mean $\boldsymbol{\mu}_{\text{tr}}$ and ridge-regularized covariance are computed strictly on training items:
+\begin{equation}
+\mathbf{F}_c = \mathbf{F} - \boldsymbol{\mu}_{\text{tr}}, \quad
+\mathbf{C}_{\text{tr}} = \mathbf{F}_{c,\text{tr}}^\top \mathbf{F}_{c,\text{tr}} + \alpha \mathbf{I}_D = \mathbf{V}\boldsymbol{\Lambda}\mathbf{V}^\top, \quad
+\tilde{\mathbf{F}} = \mathbf{F}_c \mathbf{V}\boldsymbol{\Lambda}^{-1/2}\mathbf{V}^\top,
+\end{equation}
+with $\alpha = 10.0$, ensuring zero leakage from unseen cold items.
+
+\subsection{Dual-Stream User Encoder}
+User history $\mathbf{x}_u$ is $L_2$-normalized and dropped (rate $0.5$) into $\tilde{\mathbf{x}}_u$, alongside a normalized whitened content profile $\mathbf{u}_{\text{feat}} = \text{norm}(\tilde{\mathbf{x}}_u \tilde{\mathbf{F}}_{\text{tr}})$:
+\begin{equation}
+\mathbf{h}_u = \tanh(\mathbf{W}_{\text{cf}}\tilde{\mathbf{x}}_u + \mathbf{W}_{\text{cnt}}\mathbf{u}_{\text{feat}} + \mathbf{b}_h), \quad
+(\boldsymbol{\mu}_u, \log\boldsymbol{\sigma}_u^2) = \text{Linear}(\mathbf{h}_u), \quad
+\mathbf{z}_u = \boldsymbol{\mu}_u + \boldsymbol{\sigma}_u \odot \boldsymbol{\epsilon}.
+\end{equation}
+
+\subsection{Residual Content Tower, Masked ID Residual \& Cosine Decoder}
+Item features pass through a residual MLP tower:
+\begin{equation}
+\mathbf{c}_i = \mathbf{W}_2\,\text{Dropout}(\text{GELU}(\text{LayerNorm}(\mathbf{W}_1\tilde{\mathbf{f}}_i + \mathbf{b}_1))) + \mathbf{b}_2 + \mathbf{W}_{\text{res}}\tilde{\mathbf{f}}_i.
+\end{equation}
+Zero-initialized collaborative residuals $(\mathbf{q}_i, b_{\text{id},i})$ are masked by $m_i \sim \text{Bernoulli}(1-p)$ during training ($m_i=0$ for unseen items at inference) and decoded via cosine similarity with learnable temperature $\tau \le 50$:
+\begin{equation}
+\mathbf{e}_i = \mathbf{c}_i + m_i \mathbf{q}_i, \quad
+b_i = b_{\text{cnt}}(\tilde{\mathbf{f}}_i) + m_i b_{\text{id},i}, \quad
+s^{\text{vae}}_{ui} = \tau (\hat{\mathbf{z}}_u^\top \hat{\mathbf{e}}_i) + b_i.
+\end{equation}
+
+\subsection{Calibrated Collaborative-Content Linear Bridge}
+We form a leave-one-out whitened content similarity $s^{\text{cr}}_{ui} = (\mathbf{x}_u \tilde{\mathbf{F}}_{\text{tr}})\tilde{\mathbf{f}}_i^\top - \mathbb{I}[i < I_{\text{tr}}] x_{ui} \|\tilde{\mathbf{f}}_i\|_2^2$ and, when $p<1$, an adaptive zero-diagonal collaborative matrix $\mathbf{B}_{\text{cf}} = -\mathbf{P} \oslash \text{diag}(\mathbf{P})$ from $\mathbf{P} = (\mathbf{X}^\top \mathbf{X} + \lambda \mathbf{I})^{-1}$ with $\lambda = \max(10, 1.5\,\overline{d}_I)$. Branch standard deviations $(\sigma_{\text{vae}}, \sigma_{\text{cf}}, \sigma_{\text{cr}})$ are estimated on up to 512 users to produce calibrated warm and cold scores.
+
+\section{Experiments \& Results}
+We evaluate on four open-source Cornac datasets with 384-d \texttt{all-MiniLM-L6-v2} embeddings: CiteULike-a (5,551 users / 3,609 items / 101,237 interactions), MovieLens 100K (938 / 940 / 52,003), MovieLens 1M (6,034 / 2,766 / 568,892), and Amazon Clothing (4,295 / 3,039 / 12,277).
+
+\begin{table}[h]
+\centering
+\caption{Warm-start NDCG@10 (80/20 \texttt{RatioSplit}, \texttt{seed=42}).}
+\small
+\begin{tabular}{lcccc}
+\toprule
+Model & CiteULike-a & ML-100K & ML-1M & Amazon Clothing \\
+\midrule
+MostPop & 0.0398 & 0.1563 & 0.1566 & 0.0210 \\
+BPR & 0.0775 & 0.2624 & 0.2692 & 0.0218 \\
+ItemKNN & 0.1025 & 0.0023 & 0.0032 & 0.0518 \\
+BiVAECF & 0.1079 & 0.2611 & 0.2338 & 0.0086 \\
+VAECF (Mult-VAE) & 0.1817 & 0.2963 & 0.2934 & 0.0745 \\
+EASE$^R$ ($\lambda=500$) & 0.1908 & 0.2859 & 0.2858 & 0.0992 \\
+EASE$^R$ (auto-$\lambda$) & 0.2342 & 0.2477 & 0.2749 & 0.0887 \\
+\midrule
+BiVAECF\_CAP & 0.1106 & 0.2662 & 0.2367 & 0.0052 \\
+VBPR & 0.0965 & 0.2046 & 0.2252 & 0.0748 \\
+AMR & 0.0699 & 0.2261 & 0.2450 & 0.0670 \\
+VMF & 0.0300 & 0.0545 & 0.0343 & 0.0464 \\
+ContentRidge & 0.0227 & 0.0147 & 0.0614 & 0.1126 \\
+\midrule
+\textbf{ContentVAE\_hybrid (Ours)} & \textbf{0.2536} & \textbf{0.2989} & \textbf{0.3346} & 0.1206 \\
+\textbf{ContentVAE\_content (Ours)} & 0.0736 & 0.1290 & 0.1979 & \textbf{0.1231} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[h]
+\centering
+\caption{Cold-start NDCG@10 (20\% strictly unseen items, all-item ranking).}
+\small
+\begin{tabular}{lcccc}
+\toprule
+Model & CiteULike-a & ML-100K & ML-1M & Amazon Clothing \\
+\midrule
+ContentCosine & 0.0129 & 0.0088 & 0.0180 & 0.1007 \\
+ContentRidge & 0.0262 & 0.0209 & 0.0807 & 0.1175 \\
+VBPR (Cornac) & 0.0081 & 0.0022 & 0.0003 & 0.0301 \\
+AMR (Cornac) & 0.0128 & 0.0265 & 0.0380 & 0.0490 \\
+\midrule
+\textbf{ContentVAE\_hybrid (Ours)} & 0.0222 & 0.0343 & 0.0360 & 0.0812 \\
+\textbf{ContentVAE\_content (Ours)} & \textbf{0.0288} & \textbf{0.0380} & \textbf{0.1022} & \textbf{0.1187} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Conclusion}
+ContentVAE unifies leak-free ZCA whitening, dual-stream residual variational modeling, and a calibrated collaborative-content bridge to outperform Cornac's collaborative and content-aware baselines across four diverse datasets in both warm-start and strict cold-start regimes.
+
+\begin{thebibliography}{20}
+\bibitem{schein2002methods} A. I. Schein et al. Methods and metrics for cold-start recommendations. \emph{SIGIR}, 2002.
+\bibitem{bobadilla2013survey} J. Bobadilla et al. Recommender systems survey. \emph{Knowledge-Based Systems}, 2013.
+\bibitem{liang2018variational} D. Liang et al. Variational autoencoders for collaborative filtering. \emph{WWW}, 2018.
+\bibitem{shenbin2020recvae} I. Shenbin et al. RecVAE. \emph{WSDM}, 2020.
+\bibitem{truong2021bivae} Q.-T. Truong et al. Bilateral variational autoencoder for collaborative filtering. \emph{WSDM}, 2021.
+\bibitem{volkovs2017dropoutnet} M. Volkovs et al. DropoutNet: Addressing cold start in recommender systems. \emph{NeurIPS}, 2017.
+\bibitem{reimers2019sbert} N. Reimers and I. Gurevych. Sentence-BERT. \emph{EMNLP}, 2019.
+\bibitem{wang2011ctr} C. Wang and D. M. Blei. Collaborative topic modeling for recommending scientific articles. \emph{KDD}, 2011.
+\bibitem{rendle2010fm} S. Rendle. Factorization machines. \emph{ICDM}, 2010.
+\bibitem{steck2019ease} H. Steck. Embarrassingly shallow autoencoders for sparse data. \emph{WWW}, 2019.
+\bibitem{he2016vbpr} R. He and J. McAuley. VBPR: Visual Bayesian personalized ranking from implicit feedback. \emph{AAAI}, 2016.
+\bibitem{tang2020amr} J. Tang et al. Adversarial training towards robust multimedia recommender system. \emph{IEEE TKDE}, 2020.
+\end{thebibliography}
+
+\end{document}

@@ -1,0 +1,86 @@
+[
+  {
+    "name": "citeulike",
+    "file": "data/citeulike.npz",
+    "num_users": 5551,
+    "num_items": 3609,
+    "num_interactions": 101237,
+    "density": 0.005053,
+    "feature_dim": 384,
+    "min_item_interactions": 15,
+    "min_user_interactions": 1,
+    "domain": "Academic Papers",
+    "modality": "Paper Title + Abstract (all-MiniLM-L6-v2, 384-d)",
+    "cornac_loader": "cornac.datasets.citeulike.load_feedback() & load_text()",
+    "source_urls": [
+      "https://static.preferred.ai/cornac/datasets/citeulike/users.zip",
+      "https://static.preferred.ai/cornac/datasets/citeulike/text.zip",
+      "http://www.wanghao.in/CDL.htm"
+    ],
+    "reference": "Wang & Blei (KDD 2011); Wang, Chen & Li (IJCAI 2013)",
+    "license": "Open-source academic benchmark (distributed via Cornac, Apache-2.0 loader)"
+  },
+  {
+    "name": "movielens_100k",
+    "file": "data/movielens_100k.npz",
+    "num_users": 938,
+    "num_items": 940,
+    "num_interactions": 52003,
+    "density": 0.058979,
+    "feature_dim": 384,
+    "min_item_interactions": 5,
+    "min_user_interactions": 5,
+    "domain": "Movies (Dense)",
+    "modality": "IMDb Plot Synopses (all-MiniLM-L6-v2, 384-d)",
+    "cornac_loader": "cornac.datasets.movielens.load_feedback(variant='100K') & load_plot()",
+    "source_urls": [
+      "https://grouplens.org/datasets/movielens/",
+      "https://files.grouplens.org/datasets/movielens/ml-100k/u.data",
+      "https://static.preferred.ai/cornac/datasets/movielens/ml_plot.zip"
+    ],
+    "reference": "Harper & Konstan (ACM TIIS 2015); Kim et al. (ConvMF, RecSys 2016)",
+    "license": "GroupLens MovieLens Research License (free for non-commercial research)"
+  },
+  {
+    "name": "movielens_1m",
+    "file": "data/movielens_1m.npz",
+    "num_users": 6034,
+    "num_items": 2766,
+    "num_interactions": 568892,
+    "density": 0.034086,
+    "feature_dim": 384,
+    "min_item_interactions": 10,
+    "min_user_interactions": 5,
+    "domain": "Movies (Large-Scale)",
+    "modality": "IMDb Plot Synopses (all-MiniLM-L6-v2, 384-d)",
+    "cornac_loader": "cornac.datasets.movielens.load_feedback(variant='1M') & load_plot()",
+    "source_urls": [
+      "https://grouplens.org/datasets/movielens/",
+      "https://files.grouplens.org/datasets/movielens/ml-1m.zip",
+      "https://static.preferred.ai/cornac/datasets/movielens/ml_plot.zip"
+    ],
+    "reference": "Harper & Konstan (ACM TIIS 2015); Kim et al. (ConvMF, RecSys 2016)",
+    "license": "GroupLens MovieLens Research License (free for non-commercial research)"
+  },
+  {
+    "name": "amazon_clothing",
+    "file": "data/amazon_clothing.npz",
+    "num_users": 4295,
+    "num_items": 3039,
+    "num_interactions": 12277,
+    "density": 0.000941,
+    "feature_dim": 384,
+    "min_item_interactions": 2,
+    "min_user_interactions": 2,
+    "domain": "E-Commerce Fashion (Ultra-Sparse)",
+    "modality": "Product Descriptions (all-MiniLM-L6-v2, 384-d)",
+    "cornac_loader": "cornac.datasets.amazon_clothing.load_feedback() & load_text()",
+    "source_urls": [
+      "https://jmcauley.ucsd.edu/data/amazon/",
+      "https://static.preferred.ai/cornac/datasets/amazon_clothing/rating.zip",
+      "https://static.preferred.ai/cornac/datasets/amazon_clothing/text.zip"
+    ],
+    "reference": "McAuley et al. (SIGIR 2015); He & McAuley (WWW 2016)",
+    "license": "Open-source academic benchmark (distributed via UCSD / Cornac)"
+  }
+]

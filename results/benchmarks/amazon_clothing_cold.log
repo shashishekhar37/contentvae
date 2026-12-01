@@ -1,0 +1,10 @@
+# amazon_clothing — Cold-Start Item Benchmark (20% unseen items, all-item ranking)
+
+| Model | NDCG@10 | NDCG@20 | Recall@10 | Recall@20 | Train (s) | Test (s) |
+|---|---:|---:|---:|---:|---:|---:|
+| ContentCosine | 0.1007 | 0.1114 | 0.1606 | 0.2015 | 0.0072 | 0.2013 |
+| ContentRidge | 0.1175 | 0.1323 | 0.1792 | 0.2365 | 0.0138 | 0.2045 |
+| VBPR | 0.0301 | 0.0423 | 0.0620 | 0.1087 | 2.8870 | 0.2340 |
+| AMR | 0.0490 | 0.0594 | 0.0869 | 0.1270 | 3.5666 | 0.2319 |
+| ContentVAE_hybrid | 0.0812 | 0.1027 | 0.1646 | 0.2475 | 9.6903 | 0.5695 |
+| ContentVAE_content | 0.1187 | 0.1332 | 0.1890 | 0.2447 | 9.4331 | 0.2215 |

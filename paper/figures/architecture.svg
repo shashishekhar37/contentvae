@@ -1,0 +1,174 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 495" width="920" height="495" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#334155"/>
+    </marker>
+    <marker id="arrow-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#1d4ed8"/>
+    </marker>
+    <marker id="arrow-teal" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#0f766e"/>
+    </marker>
+    <marker id="arrow-amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#b45309"/>
+    </marker>
+    <filter id="shadow" x="-4%" y="-4%" width="108%" height="112%">
+      <feDropShadow dx="0" dy="1.5" stdDeviation="2" flood-color="#0f172a" flood-opacity="0.08"/>
+    </filter>
+  </defs>
+
+  <!-- Background -->
+  <rect x="0" y="0" width="920" height="495" fill="#ffffff" rx="8"/>
+
+  <!-- Title Banner -->
+  <text x="460" y="26" text-anchor="middle" font-size="16" font-weight="700" fill="#0f172a">ContentVAE Architecture</text>
+  <text x="460" y="43" text-anchor="middle" font-size="11" fill="#475569">Leak-Free ZCA Whitening · Dual-Stream Residual Mult-VAE · Calibrated Collaborative-Content Bridge</text>
+
+  <!-- ==================== SECTION CONTAINERS ==================== -->
+  <!-- User Side (Left) -->
+  <rect x="16" y="56" width="236" height="368" rx="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.2"/>
+  <text x="134" y="75" text-anchor="middle" font-size="11.5" font-weight="700" fill="#1e3a8a">1. Dual-Stream User Encoder</text>
+
+  <!-- Item Side (Center) -->
+  <rect x="272" y="56" width="322" height="368" rx="10" fill="#f0fdfa" stroke="#99f6e4" stroke-width="1.2"/>
+  <text x="433" y="75" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f766e">2. Whitened Residual Item Decoder</text>
+
+  <!-- Bridge & Fusion Side (Right) -->
+  <rect x="614" y="56" width="290" height="368" rx="10" fill="#fffbeb" stroke="#fde68a" stroke-width="1.2"/>
+  <text x="759" y="75" text-anchor="middle" font-size="11.5" font-weight="700" fill="#92400e">3. Calibrated Linear Bridge &amp; Fusion</text>
+
+  <!-- ==================== USER SIDE BOXES ==================== -->
+  <!-- User Interaction History -->
+  <rect x="30" y="90" width="208" height="54" rx="7" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.3" filter="url(#shadow)"/>
+  <text x="134" y="109" text-anchor="middle" font-size="11" font-weight="600" fill="#1e3a8a">User Interaction Vector x_u</text>
+  <text x="134" y="124" text-anchor="middle" font-size="9.5" fill="#334155">Binary implicit history (I_known)</text>
+  <text x="134" y="137" text-anchor="middle" font-size="9.5" fill="#334155">L2-normalize + Input Dropout (0.5)</text>
+
+  <!-- Dual Projection -->
+  <rect x="30" y="166" width="98" height="54" rx="7" fill="#ffffff" stroke="#3b82f6" stroke-width="1.2" filter="url(#shadow)"/>
+  <text x="79" y="185" text-anchor="middle" font-size="10.2" font-weight="600" fill="#1e3a8a">CF Stream</text>
+  <text x="79" y="199" text-anchor="middle" font-size="9.2" fill="#475569">Linear(I_k → H)</text>
+  <text x="79" y="212" text-anchor="middle" font-size="9" fill="#64748b">on x̃_u</text>
+
+  <rect x="140" y="166" width="98" height="54" rx="7" fill="#ffffff" stroke="#0d9488" stroke-width="1.2" filter="url(#shadow)"/>
+  <text x="189" y="185" text-anchor="middle" font-size="10.2" font-weight="600" fill="#0f766e">Content Stream</text>
+  <text x="189" y="199" text-anchor="middle" font-size="9.2" fill="#475569">Linear(D → H)</text>
+  <text x="189" y="212" text-anchor="middle" font-size="9" fill="#64748b">on norm(x̃_u F̃_k)</text>
+
+  <!-- Hidden tanh -->
+  <rect x="30" y="242" width="208" height="44" rx="7" fill="#dbeafe" stroke="#2563eb" stroke-width="1.2" filter="url(#shadow)"/>
+  <text x="134" y="261" text-anchor="middle" font-size="10.8" font-weight="600" fill="#1e3a8a">Fused Hidden State</text>
+  <text x="134" y="276" text-anchor="middle" font-size="9.5" fill="#334155">h_u = tanh(h_cf + h_content)  (H=400)</text>
+
+  <!-- Variational Latent -->
+  <rect x="30" y="308" width="208" height="52" rx="7" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.4" filter="url(#shadow)"/>
+  <text x="134" y="327" text-anchor="middle" font-size="10.8" font-weight="600" fill="#1e3a8a">Variational Latent z_u (d=200)</text>
+  <text x="134" y="341" text-anchor="middle" font-size="9.4" fill="#334155">μ_u, log σ²_u → z_u = μ_u + σ_u ⊙ ε</text>
+  <text x="134" y="353" text-anchor="middle" font-size="9" fill="#1d4ed8">KL annealing (β=0.2) · Eval: z_u = μ_u</text>
+
+  <!-- Cosine VAE Score Box (Bottom Left-Center bridge) -->
+  <rect x="30" y="376" width="208" height="36" rx="7" fill="#1e3a8a" filter="url(#shadow)"/>
+  <text x="134" y="393" text-anchor="middle" font-size="10.2" font-weight="700" fill="#ffffff">L2-Normalized User Vector</text>
+  <text x="134" y="405" text-anchor="middle" font-size="9.2" fill="#bfdbfe">ẑ_u = z_u / ‖z_u‖₂</text>
+
+  <!-- User Arrows -->
+  <line x1="79" y1="144" x2="79" y2="164" stroke="#1d4ed8" stroke-width="1.3" marker-end="url(#arrow-blue)"/>
+  <line x1="189" y1="144" x2="189" y2="164" stroke="#0f766e" stroke-width="1.3" marker-end="url(#arrow-teal)"/>
+  <line x1="79" y1="220" x2="79" y2="240" stroke="#1d4ed8" stroke-width="1.3" marker-end="url(#arrow-blue)"/>
+  <line x1="189" y1="220" x2="189" y2="240" stroke="#0f766e" stroke-width="1.3" marker-end="url(#arrow-teal)"/>
+  <line x1="134" y1="286" x2="134" y2="306" stroke="#1d4ed8" stroke-width="1.3" marker-end="url(#arrow-blue)"/>
+  <line x1="134" y1="360" x2="134" y2="374" stroke="#1d4ed8" stroke-width="1.3" marker-end="url(#arrow-blue)"/>
+
+  <!-- ==================== ITEM SIDE BOXES ==================== -->
+  <!-- Raw Embeddings + ZCA Whitening -->
+  <rect x="288" y="90" width="290" height="58" rx="7" fill="#ccfbf1" stroke="#0d9488" stroke-width="1.4" filter="url(#shadow)"/>
+  <text x="433" y="109" text-anchor="middle" font-size="11" font-weight="700" fill="#134e4a">Item Features f_i → Leak-Free ZCA Whitening</text>
+  <text x="433" y="123" text-anchor="middle" font-size="9.4" fill="#115e59">384-d MiniLM embeddings (warm + unseen cold items)</text>
+  <text x="433" y="137" text-anchor="middle" font-size="9.2" fill="#0f766e">Mean &amp; Σ_tr + αI fitted strictly on training items → F̃_i</text>
+
+  <!-- Residual Content Tower -->
+  <rect x="288" y="168" width="166" height="72" rx="7" fill="#ffffff" stroke="#0d9488" stroke-width="1.3" filter="url(#shadow)"/>
+  <text x="371" y="185" text-anchor="middle" font-size="10.5" font-weight="700" fill="#134e4a">Residual Content Tower</text>
+  <text x="371" y="199" text-anchor="middle" font-size="9.2" fill="#334155">Linear → LayerNorm → GELU</text>
+  <text x="371" y="212" text-anchor="middle" font-size="9.2" fill="#334155">Dropout(0.2) → Linear(d)</text>
+  <text x="371" y="227" text-anchor="middle" font-size="9.2" font-weight="600" fill="#0f766e">+ Linear Skip (W_res F̃_i) → c_i</text>
+
+  <!-- Masked ID Residual -->
+  <rect x="466" y="168" width="112" height="72" rx="7" fill="#ffffff" stroke="#64748b" stroke-width="1.2" stroke-dasharray="4 2.5" filter="url(#shadow)"/>
+  <text x="522" y="185" text-anchor="middle" font-size="10.2" font-weight="700" fill="#334155">ID Residual q_i</text>
+  <text x="522" y="199" text-anchor="middle" font-size="9" fill="#475569">Zero-initialized</text>
+  <text x="522" y="212" text-anchor="middle" font-size="9" fill="#475569">Mask m_i ~ Bern(1−p)</text>
+  <text x="522" y="226" text-anchor="middle" font-size="8.8" font-weight="600" fill="#b45309">m_i = 0 for cold items</text>
+
+  <!-- Fused Item Representation -->
+  <rect x="288" y="260" width="290" height="48" rx="7" fill="#e6fffa" stroke="#0d9488" stroke-width="1.3" filter="url(#shadow)"/>
+  <text x="433" y="279" text-anchor="middle" font-size="10.8" font-weight="700" fill="#134e4a">Fused Item Embedding &amp; Bias</text>
+  <text x="433" y="295" text-anchor="middle" font-size="9.5" fill="#115e59">e_i = c_i + m_i · q_i   |   b_i = b_content(F̃_i) + m_i · b_id,i</text>
+
+  <!-- Cosine-Scaled Mult-VAE Decoder -->
+  <rect x="288" y="330" width="290" height="82" rx="7" fill="#0f766e" filter="url(#shadow)"/>
+  <text x="433" y="350" text-anchor="middle" font-size="11.2" font-weight="700" fill="#ffffff">Cosine-Scaled Mult-VAE Decoder</text>
+  <text x="433" y="368" text-anchor="middle" font-size="10.2" fill="#ccfbf1">s_vae(u, i) = τ · (ẑ_uᵀ ê_i) + b_i</text>
+  <text x="433" y="384" text-anchor="middle" font-size="9.2" fill="#99f6e4">Learnable temperature τ = exp(log_scale) ≤ 50</text>
+  <text x="433" y="399" text-anchor="middle" font-size="9.2" fill="#99f6e4">Trained via Multinomial Log-Likelihood + β·KL</text>
+
+  <!-- Item Arrows -->
+  <line x1="371" y1="148" x2="371" y2="166" stroke="#0f766e" stroke-width="1.3" marker-end="url(#arrow-teal)"/>
+  <line x1="371" y1="240" x2="371" y2="258" stroke="#0f766e" stroke-width="1.3" marker-end="url(#arrow-teal)"/>
+  <line x1="522" y1="240" x2="522" y2="258" stroke="#334155" stroke-width="1.3" marker-end="url(#arrow)"/>
+  <line x1="433" y1="308" x2="433" y2="328" stroke="#0f766e" stroke-width="1.3" marker-end="url(#arrow-teal)"/>
+
+  <!-- Cross-module: Whitened features to User Content Stream -->
+  <path d="M 288 122 L 258 122 L 258 193 L 240 193" fill="none" stroke="#0f766e" stroke-width="1.2" stroke-dasharray="4 2.5" marker-end="url(#arrow-teal)"/>
+  <!-- Cross-module: z_hat_u to Decoder -->
+  <path d="M 238 394 L 262 394 L 262 371 L 286 371" fill="none" stroke="#1d4ed8" stroke-width="1.5" marker-end="url(#arrow-blue)"/>
+
+  <!-- ==================== BRIDGE & FUSION BOXES ==================== -->
+  <!-- Whitened Content Ridge Branch -->
+  <rect x="628" y="90" width="262" height="68" rx="7" fill="#ffffff" stroke="#d97706" stroke-width="1.3" filter="url(#shadow)"/>
+  <text x="759" y="108" text-anchor="middle" font-size="10.6" font-weight="700" fill="#92400e">Inductive Whitened Content Branch</text>
+  <text x="759" y="123" text-anchor="middle" font-size="9.4" fill="#334155">s_cr(u, i) = (x_u F̃_tr) · F̃_iᵀ − x_ui ‖F̃_i‖²</text>
+  <text x="759" y="137" text-anchor="middle" font-size="9" fill="#64748b">Zero-diagonal (leave-one-out) for warm items;</text>
+  <text x="759" y="149" text-anchor="middle" font-size="9" fill="#b45309">scores unseen cold items directly via F̃_cold</text>
+
+  <!-- Adaptive Zero-Diag CF Branch -->
+  <rect x="628" y="176" width="262" height="68" rx="7" fill="#ffffff" stroke="#d97706" stroke-width="1.3" filter="url(#shadow)"/>
+  <text x="759" y="194" text-anchor="middle" font-size="10.6" font-weight="700" fill="#92400e">Adaptive Collaborative Branch (p &lt; 1)</text>
+  <text x="759" y="209" text-anchor="middle" font-size="9.4" fill="#334155">P = (XᵀX + λI)⁻¹,  B_cf = −P / diag(P),  diag=0</text>
+  <text x="759" y="223" text-anchor="middle" font-size="9" fill="#64748b">Adaptive λ = max(10, 1.5 · mean item degree)</text>
+  <text x="759" y="235" text-anchor="middle" font-size="9" fill="#b45309">s_cf(u, i) = x_u · B_cf[:, i]  (disabled if p = 1.0)</text>
+
+  <!-- Z-Score Calibration -->
+  <rect x="628" y="264" width="262" height="58" rx="7" fill="#fef3c7" stroke="#b45309" stroke-width="1.3" filter="url(#shadow)"/>
+  <text x="759" y="282" text-anchor="middle" font-size="10.6" font-weight="700" fill="#78350f">Cross-Branch Scale Calibration</text>
+  <text x="759" y="297" text-anchor="middle" font-size="9.3" fill="#334155">Standardize s_vae, s_cf, s_cr via sample σ</text>
+  <text x="759" y="311" text-anchor="middle" font-size="9.1" fill="#92400e">Align cold-item μ/σ to warm bridge scale</text>
+
+  <!-- Final Output Score -->
+  <rect x="628" y="342" width="262" height="70" rx="7" fill="#92400e" filter="url(#shadow)"/>
+  <text x="759" y="361" text-anchor="middle" font-size="11.2" font-weight="700" fill="#ffffff">Final Ranking Score s(u, i)</text>
+  <text x="759" y="378" text-anchor="middle" font-size="9.6" fill="#fef3c7">Warm: w_v s̃_vae + s̃_cf + w_c s̃_cr</text>
+  <text x="759" y="393" text-anchor="middle" font-size="9.6" fill="#fef3c7">Cold: w_v s̃_vae + align(s_cr)</text>
+  <text x="759" y="405" text-anchor="middle" font-size="8.9" fill="#fde68a">Content-only (p=1): w_v s̃_vae + (1−w_v) s̃_cr</text>
+
+  <!-- Cross-module: Whitened features to Bridge Content Branch -->
+  <path d="M 578 119 L 626 119" fill="none" stroke="#0f766e" stroke-width="1.4" marker-end="url(#arrow-teal)"/>
+  <!-- Cross-module: s_vae to Calibration -->
+  <path d="M 578 371 L 600 371 L 600 293 L 626 293" fill="none" stroke="#0f766e" stroke-width="1.5" marker-end="url(#arrow-teal)"/>
+
+  <!-- Bridge internal arrows -->
+  <line x1="759" y1="158" x2="759" y2="174" stroke="#b45309" stroke-width="1.2" stroke-dasharray="3 2"/>
+  <path d="M 890 124 L 898 124 L 898 286 L 892 286" fill="none" stroke="#b45309" stroke-width="1.3" marker-end="url(#arrow-amber)"/>
+  <line x1="759" y1="244" x2="759" y2="262" stroke="#b45309" stroke-width="1.3" marker-end="url(#arrow-amber)"/>
+  <line x1="759" y1="322" x2="759" y2="340" stroke="#b45309" stroke-width="1.4" marker-end="url(#arrow-amber)"/>
+
+  <!-- ==================== BOTTOM OPERATING MODES BAR ==================== -->
+  <rect x="16" y="436" width="888" height="46" rx="8" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.1" stroke-dasharray="5 3"/>
+  <text x="238" y="455" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1e3a8a">Hybrid Mode (p = 0.3, w_v = 0.30, w_c = 0.25)</text>
+  <text x="238" y="471" text-anchor="middle" font-size="9.4" fill="#334155">Best warm-start ranking across dense &amp; sparse catalogs + unified cold-item scoring</text>
+
+  <line x1="460" y1="444" x2="460" y2="474" stroke="#cbd5e1" stroke-width="1.2"/>
+
+  <text x="682" y="455" text-anchor="middle" font-size="10.5" font-weight="700" fill="#0f766e">Content-Only Mode (p = 1.0, w_v = 0.50)</text>
+  <text x="682" y="471" text-anchor="middle" font-size="9.4" fill="#334155">Disables ID residuals &amp; B_cf — strongest strictly cold-start &amp; ultra-sparse ranking</text>
+</svg>

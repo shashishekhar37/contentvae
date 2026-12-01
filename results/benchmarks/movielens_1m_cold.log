@@ -1,0 +1,10 @@
+# movielens_1m — Cold-Start Item Benchmark (20% unseen items, all-item ranking)
+
+| Model | NDCG@10 | NDCG@20 | Recall@10 | Recall@20 | Train (s) | Test (s) |
+|---|---:|---:|---:|---:|---:|---:|
+| ContentCosine | 0.0180 | 0.0219 | 0.0130 | 0.0240 | 0.0213 | 0.7936 |
+| ContentRidge | 0.0807 | 0.0788 | 0.0407 | 0.0614 | 0.0189 | 0.7890 |
+| VBPR | 0.0003 | 0.0006 | 0.0001 | 0.0004 | 143.3832 | 0.8623 |
+| AMR | 0.0380 | 0.0402 | 0.0175 | 0.0333 | 170.5026 | 0.8410 |
+| ContentVAE_hybrid | 0.0360 | 0.0436 | 0.0186 | 0.0397 | 12.7369 | 1.8110 |
+| ContentVAE_content | 0.1022 | 0.0962 | 0.0466 | 0.0691 | 12.5778 | 0.8158 |
