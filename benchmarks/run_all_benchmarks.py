@@ -1,4 +1,22 @@
-"""Run warm-start and cold-start benchmarks of ContentVAE vs. Cornac baselines across all datasets."""
+"""Run warm-start and cold-start benchmarks of ContentVAE vs. Cornac baselines across all datasets.
+
+Fairness protocol:
+- All interactions are binarized to implicit feedback (rating=1.0) before splitting, so every
+  model sees the same 0/1 data that ContentVAE uses internally (this also prevents Cornac's
+  ItemKNN from mean-centering 4/5-star ratings into noise).
+- EASE is run with ``posB=False`` (no non-negativity clipping), matching the zero-diagonal
+  collaborative branch inside ContentVAE, at both lambda=500 and the same auto-lambda rule.
+- For cold-start, VBPR/AMR are evaluated with their untrained, randomly initialized ID factors
+  for unseen items zeroed out (``*_content`` variants), so cold items are scored from content only.
+- ``ContentVAE_hybrid_noVAE`` (vae_weight=0) isolates the contribution of the VAE component.
+- Every configuration is repeated over several split seeds; mean and std are reported.
+
+Usage:
+    python benchmarks/run_all_benchmarks.py                       # all datasets, seeds 42 1 2 3 4
+    python benchmarks/run_all_benchmarks.py --seeds 42 --datasets citeulike
+    python benchmarks/run_all_benchmarks.py --aggregate-only      # rebuild logs/JSON from runs/
+"""
+import argparse
 import json
 import os
 import sys
@@ -16,7 +34,11 @@ PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BENCHMARKS_DIR = os.path.join(PROJECT_ROOT, "benchmarks")
 DATA_DIR = os.path.join(BENCHMARKS_DIR, "data")
 RESULTS_DIR = os.path.join(PROJECT_ROOT, "results", "benchmarks")
-os.makedirs(RESULTS_DIR, exist_ok=True)
+RUNS_DIR = os.path.join(RESULTS_DIR, "runs")
+os.makedirs(RUNS_DIR, exist_ok=True)
+DATASETS = ["citeulike", "movielens_100k", "movielens_1m", "amazon_clothing"]
+DEFAULT_SEEDS = [42, 1, 2, 3, 4]
+METRIC_COLS = ("NDCG@10", "NDCG@20", "Recall@10", "Recall@20", "Train (s)", "Test (s)")
 
 SRC_DIR = os.path.join(PROJECT_ROOT, "src")
 if SRC_DIR not in sys.path:
@@ -69,6 +91,34 @@ class ContentRidge(Recommender):
         return float(self._F[item_idx] @ self._W[:, user_idx])
 
 
+def _zero_unseen_item_factors(model, attrs):
+    """Zero untrained ID parameters of items unseen in training (rows >= num_items).
+
+    Cornac's VBPR/AMR allocate ID factors for all ``total_items`` and initialize them randomly;
+    items with no training interactions never receive gradient updates, so their random factors
+    only add noise to cold-item scores. Zeroing them leaves the pure content (visual) component.
+    """
+    n_known = model.num_items
+    for attr in attrs:
+        arr = getattr(model, attr, None)
+        if arr is not None and arr.shape[0] > n_known:
+            arr[n_known:] = 0.0
+
+
+class VBPRContent(VBPR):
+    def fit(self, train_set, val_set=None):
+        super().fit(train_set, val_set)
+        _zero_unseen_item_factors(self, ("gamma_item", "beta_item"))
+        return self
+
+
+class AMRContent(AMR):
+    def fit(self, train_set, val_set=None):
+        super().fit(train_set, val_set)
+        _zero_unseen_item_factors(self, ("gamma_item",))
+        return self
+
+
 def extract_results(exp):
     """Extract dict of model_name -> metric dict from a finished cornac.Experiment."""
     out = {}
@@ -77,30 +127,44 @@ def extract_results(exp):
     return out
 
 
-def format_table(results_dict, cols=("NDCG@10", "NDCG@20", "Recall@10", "Recall@20", "Train (s)", "Test (s)")):
+def format_table(results_dict, cols=METRIC_COLS):
     header = "| Model | " + " | ".join(cols) + " |"
     sep = "|---|" + "|".join(["---:"] * len(cols)) + "|"
     rows = [header, sep]
     for model_name, metrics in results_dict.items():
-        vals = [f"{metrics.get(c, float('nan')):.4f}" for c in cols]
+        vals = []
+        for c in cols:
+            v = metrics.get(c, float("nan"))
+            if isinstance(v, dict):
+                vals.append(f"{v['mean']:.4f} ± {v['std']:.4f}")
+            else:
+                vals.append(f"{v:.4f}")
         rows.append(f"| {model_name} | " + " | ".join(vals) + " |")
     return "\n".join(rows)
 
 
-def run_dataset(name):
+def vbpr_kwargs(name, seed):
+    return dict(
+        name=name, k=32, k2=32, n_epochs=50, batch_size=512, learning_rate=0.005,
+        lambda_w=0.01, lambda_b=0.01, lambda_e=0.0, use_gpu=False, seed=seed, verbose=False,
+    )
+
+
+def run_dataset(name, seed=42):
     npz_path = os.path.join(DATA_DIR, f"{name}.npz")
     data = np.load(npz_path, allow_pickle=True)
     emb = data["emb"]
-    triples = list(zip(data["users"].tolist(), data["items"].tolist(), data["ratings"].tolist()))
+    # Binarize to implicit feedback so all models see identical 0/1 data
+    triples = [(u, i, 1.0) for u, i in zip(data["users"].tolist(), data["items"].tolist())]
     item_ids = data["item_ids"].tolist()
 
-    print(f"\n{'=' * 76}\nDATASET: {name} (items={len(item_ids)}, interactions={len(triples)})\n{'=' * 76}", flush=True)
+    print(f"\n{'=' * 76}\nDATASET: {name} seed={seed} (items={len(item_ids)}, interactions={len(triples)})\n{'=' * 76}", flush=True)
 
     # 1. Warm-start 80/20 RatioSplit
     rs = RatioSplit(
         data=triples,
         test_size=0.2,
-        seed=42,
+        seed=seed,
         item_feature=FeatureModality(features=emb, ids=item_ids),
         item_image=ImageModality(features=emb, ids=item_ids),
         verbose=False,
@@ -112,9 +176,9 @@ def run_dataset(name):
 
     warm_models = [
         MostPop(),
-        BPR(k=64, max_iter=100, learning_rate=0.01, lambda_reg=0.01, seed=42, verbose=False),
+        BPR(k=64, max_iter=100, learning_rate=0.01, lambda_reg=0.01, seed=seed, verbose=False),
         ItemKNN(k=50, similarity="cosine", verbose=False),
-        BiVAECF(k=64, encoder_structure=[128], n_epochs=50, batch_size=128, seed=42, verbose=False),
+        BiVAECF(k=64, encoder_structure=[128], n_epochs=50, batch_size=128, seed=seed, verbose=False),
         BiVAECF(
             name="BiVAECF_CAP",
             k=64,
@@ -123,54 +187,19 @@ def run_dataset(name):
             batch_size=128,
             cap_priors={"user": False, "item": True},
             use_gpu=False,
-            seed=42,
+            seed=seed,
             verbose=False,
         ),
-        VBPR(
-            name="VBPR",
-            k=32,
-            k2=32,
-            n_epochs=50,
-            batch_size=512,
-            learning_rate=0.005,
-            lambda_w=0.01,
-            lambda_b=0.01,
-            lambda_e=0.0,
-            use_gpu=False,
-            seed=42,
-            verbose=False,
-        ),
-        AMR(
-            name="AMR",
-            k=32,
-            k2=32,
-            n_epochs=50,
-            batch_size=512,
-            learning_rate=0.005,
-            lambda_w=0.01,
-            lambda_b=0.01,
-            lambda_e=0.0,
-            use_gpu=False,
-            seed=42,
-            verbose=False,
-        ),
-        VMF(
-            name="VMF",
-            k=32,
-            d=32,
-            n_epochs=50,
-            batch_size=512,
-            learning_rate=0.001,
-            use_gpu=False,
-            seed=42,
-            verbose=False,
-        ),
-        VAECF(name="VAECF", k=200, autoencoder_structure=[400], n_epochs=50, batch_size=256, beta=0.2, seed=42, verbose=False),
-        EASE(name="EASE_default(l=500)", lamb=500.0, verbose=False),
-        EASE(name=f"EASE_auto(l={auto_lamb})", lamb=auto_lamb, verbose=False),
+        VBPR(**vbpr_kwargs("VBPR", seed)),
+        AMR(**vbpr_kwargs("AMR", seed)),
+        VMF(name="VMF", k=32, d=32, n_epochs=50, batch_size=512, learning_rate=0.001, use_gpu=False, seed=seed, verbose=False),
+        VAECF(name="VAECF", k=200, autoencoder_structure=[400], n_epochs=50, batch_size=256, beta=0.2, seed=seed, verbose=False),
+        EASE(name="EASE(l=500)", lamb=500.0, posB=False, verbose=False),
+        EASE(name="EASE(auto-l)", lamb=auto_lamb, posB=False, verbose=False),
         ContentRidge(alpha=10.0),
-        ContentVAE(name="ContentVAE_hybrid", item_dropout=0.3, seed=42, verbose=False),
-        ContentVAE(name="ContentVAE_content", item_dropout=1.0, vae_weight=0.5, seed=42, verbose=False),
+        ContentVAE(name="ContentVAE_hybrid", item_dropout=0.3, seed=seed, verbose=False),
+        ContentVAE(name="ContentVAE_hybrid_noVAE", item_dropout=0.3, vae_weight=0.0, seed=seed, verbose=False),
+        ContentVAE(name="ContentVAE_content", item_dropout=1.0, vae_weight=0.5, seed=seed, verbose=False),
     ]
 
     with tempfile.TemporaryDirectory() as tmpdir:
@@ -183,14 +212,10 @@ def run_dataset(name):
         )
         exp_warm.run()
     warm_res = extract_results(exp_warm)
-    warm_log = os.path.join(RESULTS_DIR, f"{name}_warm.log")
-    with open(warm_log, "w") as f:
-        f.write(f"# {name} — Warm-Start Benchmark (80/20 RatioSplit, seed=42)\n\n")
-        f.write(format_table(warm_res) + "\n")
-    print(f"\n[{name}] WARM RESULTS:\n" + format_table(warm_res), flush=True)
+    print(f"\n[{name} seed={seed}] WARM RESULTS:\n" + format_table(warm_res), flush=True)
 
     # 2. Cold-start 20% strictly unseen items
-    rng = np.random.default_rng(42)
+    rng = np.random.default_rng(seed)
     all_iids = sorted({i for _, i, _ in triples})
     cold_iids = set(rng.choice(all_iids, size=max(1, int(0.2 * len(all_iids))), replace=False))
     train_cold = [(u, i, r) for u, i, r in triples if i not in cold_iids]
@@ -209,36 +234,12 @@ def run_dataset(name):
     cold_models = [
         ContentCosine(),
         ContentRidge(alpha=10.0),
-        VBPR(
-            name="VBPR",
-            k=32,
-            k2=32,
-            n_epochs=50,
-            batch_size=512,
-            learning_rate=0.005,
-            lambda_w=0.01,
-            lambda_b=0.01,
-            lambda_e=0.0,
-            use_gpu=False,
-            seed=42,
-            verbose=False,
-        ),
-        AMR(
-            name="AMR",
-            k=32,
-            k2=32,
-            n_epochs=50,
-            batch_size=512,
-            learning_rate=0.005,
-            lambda_w=0.01,
-            lambda_b=0.01,
-            lambda_e=0.0,
-            use_gpu=False,
-            seed=42,
-            verbose=False,
-        ),
-        ContentVAE(name="ContentVAE_hybrid", item_dropout=0.3, seed=42, verbose=False),
-        ContentVAE(name="ContentVAE_content", item_dropout=1.0, vae_weight=0.5, seed=42, verbose=False),
+        VBPR(**vbpr_kwargs("VBPR", seed)),
+        AMR(**vbpr_kwargs("AMR", seed)),
+        VBPRContent(**vbpr_kwargs("VBPR_content", seed)),
+        AMRContent(**vbpr_kwargs("AMR_content", seed)),
+        ContentVAE(name="ContentVAE_hybrid", item_dropout=0.3, seed=seed, verbose=False),
+        ContentVAE(name="ContentVAE_content", item_dropout=1.0, vae_weight=0.5, seed=seed, verbose=False),
     ]
     with tempfile.TemporaryDirectory() as tmpdir:
         exp_cold = cornac.Experiment(
@@ -250,25 +251,74 @@ def run_dataset(name):
         )
         exp_cold.run()
     cold_res = extract_results(exp_cold)
-    cold_log = os.path.join(RESULTS_DIR, f"{name}_cold.log")
-    with open(cold_log, "w") as f:
-        f.write(f"# {name} — Cold-Start Item Benchmark (20% unseen items, all-item ranking)\n\n")
-        f.write(format_table(cold_res) + "\n")
-    print(f"\n[{name}] COLD RESULTS:\n" + format_table(cold_res), flush=True)
+    print(f"\n[{name} seed={seed}] COLD RESULTS:\n" + format_table(cold_res), flush=True)
 
     return {"auto_lamb": auto_lamb, "warm": warm_res, "cold": cold_res}
 
 
-def main():
-    datasets = ["citeulike", "movielens_100k", "movielens_1m", "amazon_clothing"]
-    all_summary = {}
-    for ds_name in datasets:
-        all_summary[ds_name] = run_dataset(ds_name)
+def run_path(name, seed):
+    return os.path.join(RUNS_DIR, f"{name}_seed{seed}.json")
 
+
+def aggregate(datasets, seeds):
+    """Combine per-seed run files into mean/std logs and a summary JSON."""
+    summary = {}
+    for name in datasets:
+        runs = {}
+        for seed in seeds:
+            path = run_path(name, seed)
+            if os.path.exists(path):
+                with open(path) as f:
+                    runs[seed] = json.load(f)
+        if not runs:
+            continue
+        used = sorted(runs)
+        entry = {"seeds": used, "auto_lamb": {str(s): runs[s]["auto_lamb"] for s in used}}
+        for split in ("warm", "cold"):
+            models = list(runs[used[0]][split].keys())
+            agg = {}
+            for m in models:
+                agg[m] = {}
+                for c in METRIC_COLS:
+                    vals = [runs[s][split][m][c] for s in used if m in runs[s][split]]
+                    agg[m][c] = {
+                        "mean": round(float(np.mean(vals)), 4),
+                        "std": round(float(np.std(vals, ddof=1)) if len(vals) > 1 else 0.0, 4),
+                        "per_seed": vals,
+                    }
+            entry[split] = agg
+            title = (
+                "Warm-Start Benchmark (80/20 RatioSplit)"
+                if split == "warm"
+                else "Cold-Start Item Benchmark (20% unseen items, all-item ranking)"
+            )
+            with open(os.path.join(RESULTS_DIR, f"{name}_{split}.log"), "w") as f:
+                f.write(f"# {name} — {title}\n\n")
+                f.write(f"Binarized implicit feedback; mean ± sample std over split seeds {used}.\n\n")
+                f.write(format_table(agg) + "\n")
+        summary[name] = entry
     json_path = os.path.join(RESULTS_DIR, "all_datasets_summary.json")
     with open(json_path, "w") as f:
-        json.dump(all_summary, f, indent=2)
-    print(f"\nSaved full summary JSON to {json_path}", flush=True)
+        json.dump(summary, f, indent=2)
+    print(f"\nSaved aggregated summary JSON to {json_path}", flush=True)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--datasets", nargs="+", default=DATASETS, choices=DATASETS)
+    parser.add_argument("--seeds", nargs="+", type=int, default=DEFAULT_SEEDS)
+    parser.add_argument("--aggregate-only", action="store_true", help="Only rebuild logs/JSON from saved runs.")
+    parser.add_argument("--no-aggregate", action="store_true", help="Skip aggregation (e.g. when running seeds in parallel).")
+    args = parser.parse_args()
+
+    if not args.aggregate_only:
+        for ds_name in args.datasets:
+            for seed in args.seeds:
+                res = run_dataset(ds_name, seed)
+                with open(run_path(ds_name, seed), "w") as f:
+                    json.dump(res, f, indent=2)
+    if not args.no_aggregate:
+        aggregate(DATASETS, DEFAULT_SEEDS if args.aggregate_only else args.seeds)
 
 
 if __name__ == "__main__":

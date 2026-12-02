@@ -26,8 +26,8 @@ ContentVAE combines three tightly integrated stages:
 3. **Calibrated Collaborative-Content Linear Bridge (`src/contentvae/model.py`):** Combines an inductive leave-one-out whitened content-ridge branch with an adaptive zero-diagonal collaborative branch ($\lambda = \max(10, 1.5 \cdot \text{mean item degree})$), z-score calibrated across warm and unseen cold items.
 
 ### Operating Modes
-- **Hybrid Mode (`item_dropout=0.3`, `vae_weight=0.30`, `content_weight=0.25`):** Best warm-start ranking across dense and moderately sparse catalogs plus unified cold-item scoring.
-- **Content-Only Mode (`item_dropout=1.0`, `vae_weight=0.50`):** Disables collaborative ID residuals and $\mathbf{B}_{\text{cf}}$ — strongest for strictly cold-start items, ultra-sparse catalogs, and large catalogs (>50K items).
+- **Hybrid Mode (`item_dropout=0.3`, `vae_weight=0.30`, `content_weight=0.25`):** Warm-start accuracy on par with a well-tuned `EASEᴿ` on dense catalogs, clearly better on sparse catalogs, plus unified scoring of warm and cold items in one model.
+- **Content-Only Mode (`item_dropout=1.0`, `vae_weight=0.50`):** Disables collaborative ID residuals and $\mathbf{B}_{\text{cf}}$ — strongest for strictly cold-start items and ultra-sparse catalogs.
 
 ---
 
@@ -59,13 +59,13 @@ pip install -e ".[benchmarks]"
 
 ### 2. Run Unit Tests (Quick Sanity Check — <1s)
 
-Verify installation, warm/cold scoring, zero-leakage whitening, single-item vs. all-item score parity, and seed determinism:
+Verify installation, warm/cold scoring, zero-leakage whitening, single-item vs. all-item score parity, seed determinism, and that importing the package does not require PyTorch:
 
 ```bash
 python -m unittest discover -s tests -v
 ```
 
-Expected output: `Ran 5 tests in ~0.7s — OK`.
+Expected output: `Ran 6 tests in ~1s — OK`.
 
 ### 3. Run the Standalone CiteULike Example (~1 min)
 
@@ -77,14 +77,21 @@ python examples/citeulike_benchmark.py
 
 ### 4. Reproduce the Full 4-Dataset Benchmark Suite
 
-Runs all **14 warm-start models** (including Cornac's collaborative and content-aware baselines `BiVAECF_CAP`, `VBPR`, `AMR`, `VMF`, `VAECF`, `EASEᴿ`) and **6 cold-start models** across **CiteULike-a**, **MovieLens 100K**, **MovieLens 1M**, and **Amazon Clothing**:
+Runs **15 warm-start configurations** (Cornac's collaborative and content-aware baselines `BiVAECF_CAP`, `VBPR`, `AMR`, `VMF`, `VAECF`, `EASEᴿ`, plus a no-VAE ablation) and **8 cold-start configurations** across **CiteULike-a**, **MovieLens 100K**, **MovieLens 1M**, and **Amazon Clothing**, each repeated over 5 split seeds:
 
 ```bash
 # Step 4a: Download and encode all 4 open-source datasets into benchmarks/data/*.npz
 python benchmarks/prepare_datasets.py
 
-# Step 4b: Run all warm-start and cold-start benchmarks (~15–20 min on CPU)
+# Step 4b: Run all warm-start and cold-start benchmarks over 5 seeds (~15–20 min per seed on CPU)
 python benchmarks/run_all_benchmarks.py
+
+# Optional: a single seed or dataset, or seeds run in parallel then aggregated
+python benchmarks/run_all_benchmarks.py --seeds 42 --datasets citeulike
+python benchmarks/run_all_benchmarks.py --aggregate-only
+
+# Rebuild the paper figure from the results JSON
+python paper/figures/make_benchmark_figure.py
 ```
 
 Outputs are written to:
@@ -186,25 +193,38 @@ pdflatex -output-directory=paper paper/contentvae_preprint.tex
   <img src="paper/figures/benchmark_comparison.png" alt="Cross-Dataset Benchmark Comparison" width="100%">
 </p>
 
-Evaluated across 4 open-source datasets (`all-MiniLM-L6-v2` 384-d item embeddings) with identical defaults (`seed=42`, `latent_dim=200`, `hidden_dim=400`, `n_epochs=50`). Full metrics (`NDCG@10/20`, `Recall@10/20`, runtimes) and raw logs are in [results/benchmarks/SUMMARY.md](results/benchmarks/SUMMARY.md).
+Evaluated across 4 open-source datasets (`all-MiniLM-L6-v2` 384-d item embeddings) with identical defaults (`latent_dim=200`, `hidden_dim=400`, `n_epochs=50`). Values are **mean ± std NDCG@10 over 5 split seeds**. All models receive the same binarized implicit feedback, and `EASEᴿ` runs without non-negativity clipping (`posB=False`). Full metrics, protocol details and raw logs are in [results/benchmarks/SUMMARY.md](results/benchmarks/SUMMARY.md).
+
+**In short:**
+- **Warm-start:** ContentVAE ties a properly configured `EASEᴿ` on CiteULike-a and MovieLens 1M, trails it on MovieLens 100K, and beats it clearly (+24.5%) on ultra-sparse Amazon Clothing. It beats every Cornac content-aware model on all four datasets.
+- **Where the gain comes from:** most of the warm-start accuracy comes from ContentVAE's item–item linear branch; the VAE adds 0.000–0.005 NDCG@10.
+- **Cold-start:** `ContentVAE_content` has the best mean NDCG@10 on all four datasets. It beats Cornac's `VBPR`/`AMR` by +56% to +176%, and `ContentRidge` by +0.5% to +36% (clear on MovieLens 1M; within noise on Amazon Clothing).
 
 ### Warm-Start (80/20 `RatioSplit`)
 
-| Dataset | `BiVAECF_CAP` | `VBPR` | `AMR` | `VAECF` | `EASEᴿ` (500) | `EASEᴿ` (auto-λ) | `ContentRidge` | **`ContentVAE_hybrid`** | **`ContentVAE_content`** |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| **CiteULike-a** | 0.1106 | 0.0965 | 0.0699 | 0.1817 | 0.1908 | 0.2342 | 0.0227 | **0.2536** | 0.0736 |
-| **MovieLens 100K** | 0.2662 | 0.2046 | 0.2261 | 0.2963 | 0.2859 | 0.2477 | 0.0147 | **0.2989** | 0.1290 |
-| **MovieLens 1M** | 0.2367 | 0.2252 | 0.2450 | 0.2934 | 0.2858 | 0.2749 | 0.0614 | **0.3346** | 0.1979 |
-| **Amazon Clothing** | 0.0052 | 0.0748 | 0.0670 | 0.0745 | 0.0992 | 0.0887 | 0.1126 | 0.1206 | **0.1231** |
+| Model | CiteULike-a | MovieLens 100K | MovieLens 1M | Amazon Clothing |
+|---|---:|---:|---:|---:|
+| VAECF (Mult-VAE) | 0.1787 ± 0.0029 | 0.2968 ± 0.0033 | 0.2941 ± 0.0040 | 0.0742 ± 0.0026 |
+| EASEᴿ (λ=500) | 0.1924 ± 0.0016 | **0.3213 ± 0.0029** | **0.3348 ± 0.0013** | 0.0950 ± 0.0034 |
+| EASEᴿ (auto-λ) | **0.2510 ± 0.0016** | 0.3073 ± 0.0031 | 0.3296 ± 0.0013 | 0.0948 ± 0.0039 |
+| BiVAECF_CAP | 0.1119 ± 0.0015 | 0.2662 ± 0.0061 | 0.2353 ± 0.0081 | 0.0066 ± 0.0018 |
+| VBPR | 0.0939 ± 0.0023 | 0.2058 ± 0.0048 | 0.2215 ± 0.0023 | 0.0704 ± 0.0045 |
+| AMR | 0.0689 ± 0.0018 | 0.2240 ± 0.0061 | 0.2481 ± 0.0041 | 0.0685 ± 0.0032 |
+| ContentRidge (α=10) | 0.0226 ± 0.0005 | 0.0159 ± 0.0014 | 0.0627 ± 0.0012 | 0.1073 ± 0.0059 |
+| ContentVAE_hybrid (Ours) | 0.2502 ± 0.0025 | 0.3039 ± 0.0031 | 0.3340 ± 0.0014 | 0.1177 ± 0.0050 |
+| ContentVAE_hybrid, VAE off (ablation) | 0.2502 ± 0.0021 | 0.2994 ± 0.0036 | 0.3314 ± 0.0013 | 0.1155 ± 0.0041 |
+| ContentVAE_content (Ours) | 0.0749 ± 0.0025 | 0.1242 ± 0.0064 | 0.1961 ± 0.0029 | **0.1183 ± 0.0050** |
 
 ### Cold-Start (20% Strictly Unseen Items, All-Item Ranking)
 
-| Dataset | `ContentCosine` | `ContentRidge` | `VBPR` | `AMR` | `ContentVAE_hybrid` | **`ContentVAE_content`** |
-|---|---:|---:|---:|---:|---:|---:|
-| **CiteULike-a** | 0.0129 | 0.0262 | 0.0081 | 0.0128 | 0.0222 | **0.0288** |
-| **MovieLens 100K** | 0.0088 | 0.0209 | 0.0022 | 0.0265 | 0.0343 | **0.0380** |
-| **MovieLens 1M** | 0.0180 | 0.0807 | 0.0003 | 0.0380 | 0.0360 | **0.1022** |
-| **Amazon Clothing** | 0.1007 | 0.1175 | 0.0301 | 0.0490 | 0.0812 | **0.1187** |
+| Model | CiteULike-a | MovieLens 100K | MovieLens 1M | Amazon Clothing |
+|---|---:|---:|---:|---:|
+| ContentCosine | 0.0138 ± 0.0022 | 0.0146 ± 0.0141 | 0.0164 ± 0.0043 | 0.0995 ± 0.0067 |
+| ContentRidge (α=10) | 0.0271 ± 0.0022 | 0.0194 ± 0.0047 | 0.0784 ± 0.0065 | 0.1151 ± 0.0056 |
+| VBPR | 0.0083 ± 0.0007 | 0.0023 ± 0.0005 | 0.0007 ± 0.0002 | 0.0343 ± 0.0037 |
+| AMR | 0.0151 ± 0.0018 | 0.0166 ± 0.0063 | 0.0356 ± 0.0060 | 0.0523 ± 0.0031 |
+| ContentVAE_hybrid (Ours) | 0.0218 ± 0.0006 | 0.0262 ± 0.0048 | 0.0393 ± 0.0040 | 0.0816 ± 0.0037 |
+| ContentVAE_content (Ours) | **0.0289 ± 0.0012** | **0.0264 ± 0.0078** | **0.1005 ± 0.0119** | **0.1157 ± 0.0072** |
 
 ---
 
@@ -214,19 +234,20 @@ Evaluated across 4 open-source datasets (`all-MiniLM-L6-v2` 384-d item embedding
 contentvae/
 ├── src/
 │   └── contentvae/
-│       ├── __init__.py          # Public exports (ContentVAE, ContentVAENet, ResidualContentTower)
+│       ├── __init__.py          # Public exports (ContentVAE; network classes loaded lazily)
 │       ├── model.py             # Cornac-compatible ContentVAE recommender
-│       └── network.py           # Whitening, ResidualContentTower, and ContentVAENet
+│       ├── network.py           # Whitening, ResidualContentTower, and ContentVAENet
+│       └── requirements.txt     # Model dependency (torch), mirrors Cornac's per-model requirements
 ├── examples/
 │   └── citeulike_benchmark.py   # End-to-end CiteULike warm- & cold-start example
 ├── benchmarks/
 │   ├── README.md                # Open-source datasets, licenses, & reproduction guide
 │   ├── datasets_manifest.json   # Machine-readable dataset metadata
 │   ├── prepare_datasets.py      # Downloads & encodes all 4 benchmark datasets
-│   └── run_all_benchmarks.py    # Runs warm- & cold-start benchmarks across all 4 datasets
+│   └── run_all_benchmarks.py    # Runs warm- & cold-start benchmarks across all 4 datasets and 5 seeds
 ├── results/
 │   ├── README.md                # Index of benchmark & ablation logs
-│   ├── benchmarks/              # Cross-dataset summary, JSON, and per-dataset logs
+│   ├── benchmarks/              # Cross-dataset summary, JSON, per-dataset logs, and per-seed runs/
 │   └── ablations/               # Development & ablation study logs
 ├── tests/
 │   └── test_contentvae.py       # Unit tests (warm, cold, content-only, score parity, determinism)
@@ -237,7 +258,7 @@ contentvae/
 │   ├── contentvae_preprint.pdf  # Rendered research preprint
 │   ├── contentvae_preprint.html # Printable HTML source
 │   ├── contentvae_preprint.tex  # arXiv-ready LaTeX source
-│   └── figures/                 # Vector SVG & high-DPI PNG architecture and benchmark charts
+│   └── figures/                 # Architecture & benchmark charts (make_benchmark_figure.py rebuilds the latter)
 ├── .github/workflows/ci.yml     # Automated GitHub Actions unit tests
 ├── pyproject.toml
 ├── requirements.txt

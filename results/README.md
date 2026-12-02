@@ -4,7 +4,7 @@ All Cornac experiment logs from baseline evaluation, validation ablations, and m
 
 ## Multi-Dataset Benchmark Results (`results/benchmarks/`)
 
-See [benchmarks/SUMMARY.md](benchmarks/SUMMARY.md) for the full cross-dataset comparison across all 4 open-source datasets (`citeulike`, `movielens_100k`, `movielens_1m`, `amazon_clothing`) and [benchmarks/all_datasets_summary.json](benchmarks/all_datasets_summary.json) for machine-readable metrics.
+Results are mean ± std over 5 split seeds, with all models on the same binarized implicit feedback and `EASEᴿ` run with `posB=False`. Per-seed raw results are in `benchmarks/runs/`. See [benchmarks/SUMMARY.md](benchmarks/SUMMARY.md) for the full cross-dataset comparison across all 4 open-source datasets (`citeulike`, `movielens_100k`, `movielens_1m`, `amazon_clothing`) and [benchmarks/all_datasets_summary.json](benchmarks/all_datasets_summary.json) for machine-readable metrics.
 
 | Dataset | Warm Log | Cold Log |
 |---------|----------|----------|
@@ -14,6 +14,8 @@ See [benchmarks/SUMMARY.md](benchmarks/SUMMARY.md) for the full cross-dataset co
 | Amazon Clothing | `benchmarks/amazon_clothing_warm.log` | `benchmarks/amazon_clothing_cold.log` |
 
 ## Development & Ablation Logs Index (`results/ablations/`)
+
+> **Note:** these are historical, single-seed development logs on CiteULike. They compare against Cornac's default `EASE` (`posB=True`, which clips weights to non-negative) rather than the fairer `posB=False` configuration. With `posB=False`, the auto-λ `EASEᴿ` reaches the same warm-start accuracy as `ContentVAE_hybrid` (see `benchmarks/SUMMARY.md`), so the "beating `EASEᴿ`" findings below do not hold under the final protocol.
 
 | File | Stage | Description |
 |------|-------|-------------|
@@ -29,5 +31,5 @@ See [benchmarks/SUMMARY.md](benchmarks/SUMMARY.md) for the full cross-dataset co
 | `ablations/10_ablation_cease_gram_warm_val.log` | Ablation (Warm Val) | Content-regularized Gram matrix (`CEASE`) comparison (`lamb=300..500`, whitened vs. raw features). |
 | `ablations/11_ablation_ease_lamb_mid_warm_val.log` | Ablation (Warm Val) | `EASE` / `CEASE` regularization sweep (`lamb=50..200`). |
 | `ablations/12_ablation_ease_lamb_low_warm_val.log` | Ablation (Warm Val) | Low-regularization `EASE` / `CEASE` sweep (`lamb=10..40`, optimal near `1.5 × mean_item_degree ≈ 30`). |
-| `ablations/13_final_warm_test_citeulike.log` | **Final (Warm Test)** | Upgraded `ContentVAE` hybrid (**`0.2536`** NDCG@10, **`0.2925`** Recall@10) beating `VAECF` (`0.1817`), default `EASEᴿ` (`0.1908`), and tuned `EASEᴿ` (`0.2344`). |
-| `ablations/14_final_cold_test_citeulike.log` | **Final (Cold Test)** | Upgraded `ContentVAE` content-only (**`0.0288`** NDCG@10, **`0.0289`** Recall@10) beating `ContentRidge` (`0.0262`) and `ContentCosine` (`0.0129`). |
+| `ablations/13_final_warm_test_citeulike.log` | **Final (Warm Test)** | Upgraded `ContentVAE` hybrid (`0.2536` NDCG@10, `0.2925` Recall@10, seed 42) vs. `VAECF` (`0.1817`), default `EASEᴿ` (`0.1908`), and clipped auto-λ `EASEᴿ` (`0.2344`). Superseded by the 5-seed benchmark. |
+| `ablations/14_final_cold_test_citeulike.log` | **Final (Cold Test)** | Upgraded `ContentVAE` content-only (`0.0288` NDCG@10, `0.0289` Recall@10, seed 42) vs. `ContentRidge` (`0.0262`) and `ContentCosine` (`0.0129`). Superseded by the 5-seed benchmark. |
