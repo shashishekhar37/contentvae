@@ -17,48 +17,72 @@ All 4 benchmark datasets are publicly available, open-source datasets distribute
 
 ## Cross-Dataset Benchmark Results (`NDCG@10`)
 
-Evaluated with identical `ContentVAE` defaults (`seed=42`, `latent_dim=200`, `hidden_dim=400`, `n_epochs=50`). Full tables and logs are in [results/benchmarks/SUMMARY.md](../results/benchmarks/SUMMARY.md).
+Evaluated with identical `ContentVAE` defaults (`latent_dim=200`, `hidden_dim=400`, `n_epochs=50`). Values are mean ± std over 5 split seeds. All models receive the same binarized implicit feedback, and `EASEᴿ` runs with `posB=False`. Full tables, protocol and logs are in [results/benchmarks/SUMMARY.md](../results/benchmarks/SUMMARY.md).
+
+**Summary for reviewers:**
+- **Warm-start:** on par with a properly configured `EASEᴿ` on CiteULike-a and MovieLens 1M, below it on MovieLens 100K, and clearly above it on ultra-sparse Amazon Clothing (+24.5%). Above every Cornac content-aware model on all four datasets. The VAE component adds 0.000–0.005 NDCG@10 over the model's linear item–item branch.
+- **Cold-start:** `ContentVAE_content` has the best mean NDCG@10 on all four datasets: +56% to +176% over `VBPR`/`AMR`, and +0.5% to +36% over a content-ridge baseline.
+
+The main value for Cornac is a single model that scores warm and strictly unseen items on one calibrated scale, with no TensorFlow dependency.
 
 ### Warm-Start (80/20 `RatioSplit`)
 
-| Dataset | `BiVAECF_CAP` | `VBPR` | `AMR` | `VAECF` | `EASEᴿ` (500) | `EASEᴿ` (auto-λ) | `ContentRidge` | **`ContentVAE_hybrid`** | **`ContentVAE_content`** |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| **CiteULike-a** | 0.1106 | 0.0965 | 0.0699 | 0.1817 | 0.1908 | 0.2342 | 0.0227 | **0.2536** | 0.0736 |
-| **MovieLens 100K** | 0.2662 | 0.2046 | 0.2261 | 0.2963 | 0.2859 | 0.2477 | 0.0147 | **0.2989** | 0.1290 |
-| **MovieLens 1M** | 0.2367 | 0.2252 | 0.2450 | 0.2934 | 0.2858 | 0.2749 | 0.0614 | **0.3346** | 0.1979 |
-| **Amazon Clothing** | 0.0052 | 0.0748 | 0.0670 | 0.0745 | 0.0992 | 0.0887 | 0.1126 | 0.1206 | **0.1231** |
+| Model | CiteULike-a | MovieLens 100K | MovieLens 1M | Amazon Clothing |
+|---|---:|---:|---:|---:|
+| VAECF (Mult-VAE) | 0.1787 ± 0.0029 | 0.2968 ± 0.0033 | 0.2941 ± 0.0040 | 0.0742 ± 0.0026 |
+| EASEᴿ (λ=500) | 0.1924 ± 0.0016 | **0.3213 ± 0.0029** | **0.3348 ± 0.0013** | 0.0950 ± 0.0034 |
+| EASEᴿ (auto-λ) | **0.2510 ± 0.0016** | 0.3073 ± 0.0031 | 0.3296 ± 0.0013 | 0.0948 ± 0.0039 |
+| BiVAECF_CAP | 0.1119 ± 0.0015 | 0.2662 ± 0.0061 | 0.2353 ± 0.0081 | 0.0066 ± 0.0018 |
+| VBPR | 0.0939 ± 0.0023 | 0.2058 ± 0.0048 | 0.2215 ± 0.0023 | 0.0704 ± 0.0045 |
+| AMR | 0.0689 ± 0.0018 | 0.2240 ± 0.0061 | 0.2481 ± 0.0041 | 0.0685 ± 0.0032 |
+| ContentRidge (α=10) | 0.0226 ± 0.0005 | 0.0159 ± 0.0014 | 0.0627 ± 0.0012 | 0.1073 ± 0.0059 |
+| ContentVAE_hybrid (Ours) | 0.2502 ± 0.0025 | 0.3039 ± 0.0031 | 0.3340 ± 0.0014 | 0.1177 ± 0.0050 |
+| ContentVAE_hybrid, VAE off (ablation) | 0.2502 ± 0.0021 | 0.2994 ± 0.0036 | 0.3314 ± 0.0013 | 0.1155 ± 0.0041 |
+| ContentVAE_content (Ours) | 0.0749 ± 0.0025 | 0.1242 ± 0.0064 | 0.1961 ± 0.0029 | **0.1183 ± 0.0050** |
 
 ### Cold-Start (20% Strictly Unseen Items, All-Item Ranking)
 
-| Dataset | `ContentCosine` | `ContentRidge` | `VBPR` | `AMR` | `ContentVAE_hybrid` | **`ContentVAE_content`** |
-|---|---:|---:|---:|---:|---:|---:|
-| **CiteULike-a** | 0.0129 | 0.0262 | 0.0081 | 0.0128 | 0.0222 | **0.0288** |
-| **MovieLens 100K** | 0.0088 | 0.0209 | 0.0022 | 0.0265 | 0.0343 | **0.0380** |
-| **MovieLens 1M** | 0.0180 | 0.0807 | 0.0003 | 0.0380 | 0.0360 | **0.1022** |
-| **Amazon Clothing** | 0.1007 | 0.1175 | 0.0301 | 0.0490 | 0.0812 | **0.1187** |
+| Model | CiteULike-a | MovieLens 100K | MovieLens 1M | Amazon Clothing |
+|---|---:|---:|---:|---:|
+| ContentCosine | 0.0138 ± 0.0022 | 0.0146 ± 0.0141 | 0.0164 ± 0.0043 | 0.0995 ± 0.0067 |
+| ContentRidge (α=10) | 0.0271 ± 0.0022 | 0.0194 ± 0.0047 | 0.0784 ± 0.0065 | 0.1151 ± 0.0056 |
+| VBPR | 0.0083 ± 0.0007 | 0.0023 ± 0.0005 | 0.0007 ± 0.0002 | 0.0343 ± 0.0037 |
+| AMR | 0.0151 ± 0.0018 | 0.0166 ± 0.0063 | 0.0356 ± 0.0060 | 0.0523 ± 0.0031 |
+| ContentVAE_hybrid (Ours) | 0.0218 ± 0.0006 | 0.0262 ± 0.0048 | 0.0393 ± 0.0040 | 0.0816 ± 0.0037 |
+| ContentVAE_content (Ours) | **0.0289 ± 0.0012** | **0.0264 ± 0.0078** | **0.1005 ± 0.0119** | **0.1157 ± 0.0072** |
 
 ## Files to add
 ```
 cornac/models/contentvae/
-├── __init__.py
-├── recom_contentvae.py      # ContentVAE class (this file)
-└── contentvae.py            # network (optional split)
+├── __init__.py              # empty, or a module docstring
+├── recom_contentvae.py      # ContentVAE recommender (from src/contentvae/model.py)
+├── contentvae.py            # PyTorch network + whitening (from src/contentvae/network.py)
+└── requirements.txt         # torch>=2.0 (from src/contentvae/requirements.txt)
+tests/cornac/models/test_contentvae.py
 examples/contentvae_citeulike.py
 ```
 
 ## Integration steps
-1. Copy `src/contentvae/model.py` into `cornac/models/contentvae/recom_contentvae.py` and `src/contentvae/network.py` into `cornac/models/contentvae/contentvae.py`
-2. Add to `cornac/models/__init__.py`:
+1. Copy `src/contentvae/model.py` to `cornac/models/contentvae/recom_contentvae.py` and `src/contentvae/network.py` to `cornac/models/contentvae/contentvae.py`.
+2. In `recom_contentvae.py`, change the lazy import inside `fit()` from `from .network import ...` to `from .contentvae import ContentVAENet, whiten_features`. Switch the two top-level imports to Cornac's relative style: `from ..recommender import Recommender` and `from ...exception import ScoreException`.
+3. Copy `src/contentvae/requirements.txt` to `cornac/models/contentvae/requirements.txt`.
+4. Add to `cornac/models/__init__.py`:
    ```python
-   from .contentvae.recom_contentvae import ContentVAE
+   from .contentvae import ContentVAE
    ```
-3. Add a row to the models table in `README.md`
-4. Include `examples/citeulike_benchmark.py` as `examples/contentvae_citeulike.py`
-5. Link the preprint ([paper/contentvae_preprint.pdf](../paper/contentvae_preprint.pdf))
+   and make `cornac/models/contentvae/__init__.py` export it: `from .recom_contentvae import ContentVAE`.
+   PyTorch is imported only inside `fit()`, as in Cornac's `VAECF`, so `import cornac` keeps working without torch. The test `test_import_does_not_require_torch` checks this.
+5. Port `tests/test_contentvae.py` to `tests/cornac/models/test_contentvae.py`, replacing `from contentvae import ContentVAE` with `from cornac.models import ContentVAE` and the `whiten_features` import with `from cornac.models.contentvae.contentvae import whiten_features`. Update the subprocess import check to `import cornac; cornac.models.ContentVAE()`.
+6. Include `examples/citeulike_benchmark.py` as `examples/contentvae_citeulike.py`, and list it in `examples/README.md`.
+7. Add a row to the models table in Cornac's `README.md`, and link the preprint ([paper/contentvae_preprint.pdf](../paper/contentvae_preprint.pdf)).
+
+## Known review points
+- `fit()` converts the user–item matrix to a dense array. This is fine for the catalogs benchmarked here (up to ~3.6K items), but large catalogs would need sparse input.
+- The model's warm-start accuracy comes mostly from its built-in item–item (EASE-style) branch, as the ablation in the benchmark results shows; reviewers comparing it with `EASE(posB=False)` will see similar warm-start numbers on dense datasets.
 
 ## Recommended defaults
 ```python
-# Hybrid mode (best warm-start + strong cold-start)
+# Hybrid mode (warm-start on par with tuned EASE, better on sparse data; scores cold items too)
 ContentVAE(
     name="ContentVAE_hybrid",
     item_dropout=0.3,

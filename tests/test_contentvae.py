@@ -155,6 +155,18 @@ class TestContentVAE(unittest.TestCase):
         m2.fit(rs.train_set)
         np.testing.assert_allclose(m1.score(0), m2.score(0), atol=1e-6)
 
+    def test_import_does_not_require_torch(self):
+        """Importing and constructing ContentVAE must not load torch (Cornac lazy-import convention)."""
+        import subprocess
+        import sys
+
+        code = (
+            "import sys, contentvae; contentvae.ContentVAE(); "
+            "assert 'torch' not in sys.modules, 'torch imported eagerly'"
+        )
+        proc = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+
     def test_validation_and_exceptions(self):
         rs_no_feat = RatioSplit(data=self.triples, test_size=0.2, seed=42, verbose=False)
         model = ContentVAE(latent_dim=8, hidden_dim=16, n_epochs=2, seed=42)

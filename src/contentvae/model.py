@@ -1,14 +1,15 @@
-"""Cornac-compatible ContentVAE recommender."""
+"""Cornac-compatible ContentVAE recommender.
+
+PyTorch is imported lazily inside ``fit()`` (following Cornac's convention for its
+PyTorch models), so importing this module does not require torch. Scoring after
+training uses NumPy only.
+"""
 
 import math
 import numpy as np
-import torch
-import torch.nn.functional as F
 
 from cornac.exception import ScoreException
 from cornac.models.recommender import Recommender
-
-from .network import ContentVAENet, whiten_features
 
 
 class ContentVAE(Recommender):
@@ -76,6 +77,11 @@ class ContentVAE(Recommender):
         self.device = device
 
     def fit(self, train_set, val_set=None):
+        import torch
+        import torch.nn.functional as F
+
+        from .network import ContentVAENet, whiten_features
+
         super().fit(train_set, val_set)
         if self.seed is not None:
             np.random.seed(self.seed)

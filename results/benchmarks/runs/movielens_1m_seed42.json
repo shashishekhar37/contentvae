@@ -1,0 +1,191 @@
+{
+  "auto_lamb": 246.8,
+  "warm": {
+    "MostPop": {
+      "NDCG@10": 0.1566,
+      "NDCG@20": 0.1582,
+      "Recall@10": 0.0853,
+      "Recall@20": 0.1376,
+      "Train (s)": 0.0125,
+      "Test (s)": 0.7598
+    },
+    "BPR": {
+      "NDCG@10": 0.2692,
+      "NDCG@20": 0.2695,
+      "Recall@10": 0.1491,
+      "Recall@20": 0.2335,
+      "Train (s)": 4.2069,
+      "Test (s)": 0.93
+    },
+    "ItemKNN": {
+      "NDCG@10": 0.0093,
+      "NDCG@20": 0.0113,
+      "Recall@10": 0.0052,
+      "Recall@20": 0.0104,
+      "Train (s)": 0.2118,
+      "Test (s)": 51.649
+    },
+    "BiVAECF": {
+      "NDCG@10": 0.2328,
+      "NDCG@20": 0.2399,
+      "Recall@10": 0.1375,
+      "Recall@20": 0.218,
+      "Train (s)": 19.3954,
+      "Test (s)": 0.8969
+    },
+    "BiVAECF_CAP": {
+      "NDCG@10": 0.2382,
+      "NDCG@20": 0.2434,
+      "Recall@10": 0.1388,
+      "Recall@20": 0.219,
+      "Train (s)": 21.4334,
+      "Test (s)": 0.9089
+    },
+    "VBPR": {
+      "NDCG@10": 0.2218,
+      "NDCG@20": 0.2252,
+      "Recall@10": 0.1299,
+      "Recall@20": 0.2045,
+      "Train (s)": 216.117,
+      "Test (s)": 0.961
+    },
+    "AMR": {
+      "NDCG@10": 0.2493,
+      "NDCG@20": 0.2513,
+      "Recall@10": 0.1436,
+      "Recall@20": 0.2248,
+      "Train (s)": 280.7369,
+      "Test (s)": 0.992
+    },
+    "VMF": {
+      "NDCG@10": 0.001,
+      "NDCG@20": 0.0011,
+      "Recall@10": 0.0004,
+      "Recall@20": 0.001,
+      "Train (s)": 81.666,
+      "Test (s)": 0.8981
+    },
+    "VAECF": {
+      "NDCG@10": 0.2934,
+      "NDCG@20": 0.3024,
+      "Recall@10": 0.1895,
+      "Recall@20": 0.2859,
+      "Train (s)": 15.5093,
+      "Test (s)": 1.9593
+    },
+    "EASE(l=500)": {
+      "NDCG@10": 0.3359,
+      "NDCG@20": 0.335,
+      "Recall@10": 0.1998,
+      "Recall@20": 0.2967,
+      "Train (s)": 0.5275,
+      "Test (s)": 1.4425
+    },
+    "EASE(auto-l)": {
+      "NDCG@10": 0.3308,
+      "NDCG@20": 0.3293,
+      "Recall@10": 0.1988,
+      "Recall@20": 0.2919,
+      "Train (s)": 0.5162,
+      "Test (s)": 1.4457
+    },
+    "ContentRidge": {
+      "NDCG@10": 0.0614,
+      "NDCG@20": 0.0629,
+      "Recall@10": 0.0347,
+      "Recall@20": 0.0547,
+      "Train (s)": 0.0406,
+      "Test (s)": 1.0498
+    },
+    "ContentVAE_hybrid": {
+      "NDCG@10": 0.3346,
+      "NDCG@20": 0.3339,
+      "Recall@10": 0.2003,
+      "Recall@20": 0.2963,
+      "Train (s)": 27.6909,
+      "Test (s)": 3.5399
+    },
+    "ContentVAE_hybrid_noVAE": {
+      "NDCG@10": 0.3316,
+      "NDCG@20": 0.3308,
+      "Recall@10": 0.1992,
+      "Recall@20": 0.2937,
+      "Train (s)": 29.4227,
+      "Test (s)": 3.3579
+    },
+    "ContentVAE_content": {
+      "NDCG@10": 0.1979,
+      "NDCG@20": 0.2058,
+      "Recall@10": 0.1297,
+      "Recall@20": 0.2011,
+      "Train (s)": 29.2338,
+      "Test (s)": 1.2108
+    }
+  },
+  "cold": {
+    "ContentCosine": {
+      "NDCG@10": 0.018,
+      "NDCG@20": 0.0219,
+      "Recall@10": 0.013,
+      "Recall@20": 0.024,
+      "Train (s)": 0.0353,
+      "Test (s)": 1.0544
+    },
+    "ContentRidge": {
+      "NDCG@10": 0.0807,
+      "NDCG@20": 0.0788,
+      "Recall@10": 0.0407,
+      "Recall@20": 0.0614,
+      "Train (s)": 0.0388,
+      "Test (s)": 1.06
+    },
+    "VBPR": {
+      "NDCG@10": 0.001,
+      "NDCG@20": 0.0014,
+      "Recall@10": 0.0005,
+      "Recall@20": 0.0011,
+      "Train (s)": 216.2868,
+      "Test (s)": 0.9674
+    },
+    "AMR": {
+      "NDCG@10": 0.0305,
+      "NDCG@20": 0.0342,
+      "Recall@10": 0.0132,
+      "Recall@20": 0.0288,
+      "Train (s)": 277.5953,
+      "Test (s)": 0.9944
+    },
+    "VBPR_content": {
+      "NDCG@10": 0.0007,
+      "NDCG@20": 0.001,
+      "Recall@10": 0.0003,
+      "Recall@20": 0.0008,
+      "Train (s)": 218.5716,
+      "Test (s)": 0.9553
+    },
+    "AMR_content": {
+      "NDCG@10": 0.0323,
+      "NDCG@20": 0.0356,
+      "Recall@10": 0.0144,
+      "Recall@20": 0.0294,
+      "Train (s)": 278.7356,
+      "Test (s)": 0.9824
+    },
+    "ContentVAE_hybrid": {
+      "NDCG@10": 0.036,
+      "NDCG@20": 0.0436,
+      "Recall@10": 0.0186,
+      "Recall@20": 0.0397,
+      "Train (s)": 18.6487,
+      "Test (s)": 2.3975
+    },
+    "ContentVAE_content": {
+      "NDCG@10": 0.1022,
+      "NDCG@20": 0.0962,
+      "Recall@10": 0.0466,
+      "Recall@20": 0.0691,
+      "Train (s)": 22.7928,
+      "Test (s)": 1.2828
+    }
+  }
+}

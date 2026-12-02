@@ -30,7 +30,7 @@
 \maketitle
 
 \begin{abstract}
-We introduce \textbf{ContentVAE}, a whitened residual content-aware multinomial variational autoencoder (Mult-VAE) for implicit-feedback top-N recommendation that natively scores both warm-start and strictly unseen (cold-start) items. ContentVAE addresses three key failure modes of content-augmented collaborative VAEs: (i) anisotropy in pretrained sentence-transformer embeddings, mitigated via leak-free ZCA/ridge whitening fitted strictly on training items; (ii) collaborative shortcutting during hybrid training, mitigated via a dual-stream user encoder, a LayerNorm-GELU residual content tower, zero-initialized collaborative item residuals with Bernoulli identity masking, and a cosine-scaled multinomial decoder; and (iii) score-scale mismatch between warm and unseen items, resolved via a calibrated inductive collaborative-content linear bridge with adaptive degree-scaled regularization. Across four open-source benchmarks spanning academic articles (CiteULike-a), dense and large-scale movies (MovieLens 100K and 1M), and ultra-sparse fashion e-commerce (Amazon Clothing), ContentVAE outperforms every evaluated Cornac collaborative and content-aware baseline (\texttt{MostPop}, \texttt{BPR}, \texttt{ItemKNN}, \texttt{BiVAECF}, \texttt{BiVAECF\_CAP}, \texttt{VBPR}, \texttt{AMR}, \texttt{VMF}, \texttt{VAECF}, and \texttt{EASE}$^R$) on warm-start NDCG@10---achieving \textbf{0.2536} on CiteULike-a (+8.3\% over tuned \texttt{EASE}$^R$, +129.3\% over \texttt{BiVAECF\_CAP}), \textbf{0.2989} on MovieLens 100K, \textbf{0.3346} on MovieLens 1M (+14.0\% over \texttt{VAECF}, +36.6\% over \texttt{AMR}), and \textbf{0.1231} on Amazon Clothing (+24.1\% over \texttt{EASE}$^R$, +64.6\% over \texttt{VBPR}). Under strict 20\% unseen-item cold-start evaluation with all-item ranking, ContentVAE surpasses both Cornac's cold-start content models (+43.4\% to +168.9\% over \texttt{AMR}) and strong ridge-regression baselines (+1.0\% to +81.8\% over \texttt{ContentRidge}), while training 11--13$\times$ faster than \texttt{AMR} on MovieLens 1M. An Apache-2.0 Cornac-compatible implementation is released.
+We introduce \textbf{ContentVAE}, a whitened residual content-aware multinomial variational autoencoder (Mult-VAE) for implicit-feedback top-N recommendation that natively scores both warm-start and strictly unseen (cold-start) items. ContentVAE addresses three key failure modes of content-augmented collaborative VAEs: (i) anisotropy in pretrained sentence-transformer embeddings, mitigated via leak-free ZCA/ridge whitening fitted strictly on training items; (ii) collaborative shortcutting during hybrid training, mitigated via a dual-stream user encoder, a LayerNorm-GELU residual content tower, zero-initialized collaborative item residuals with Bernoulli identity masking, and a cosine-scaled multinomial decoder; and (iii) score-scale mismatch between warm and unseen items, resolved via a calibrated inductive collaborative-content linear bridge with adaptive degree-scaled regularization. We evaluate on four open-source benchmarks spanning academic articles (CiteULike-a), movies (MovieLens 100K and 1M), and ultra-sparse fashion e-commerce (Amazon Clothing), repeating every experiment over five split seeds under a uniform protocol: every model receives the same binarized implicit feedback, and \texttt{EASE}$^R$ is run without non-negativity clipping. On warm-start NDCG@10, ContentVAE outperforms every evaluated Cornac content-aware model (\texttt{BiVAECF\_CAP}, \texttt{VBPR}, \texttt{AMR}, \texttt{VMF}) by +14\% to +124\% and \texttt{VAECF} by +2\% to +59\%. It matches a properly configured \texttt{EASE}$^R$ on CiteULike-a and MovieLens 1M, trails it on MovieLens 100K ($-5.4\%$), and exceeds it by +24.5\% on ultra-sparse Amazon Clothing. An ablation shows that most of the warm-start accuracy comes from the zero-diagonal linear branch, with the VAE adding 0.000--0.005 NDCG@10. Under strict 20\% unseen-item cold-start evaluation with all-item ranking, content-only ContentVAE attains the best mean NDCG@10 on all four datasets, improving on Cornac's \texttt{VBPR}/\texttt{AMR} by +56\% to +176\% and on a linear content-ridge baseline by +0.5\% to +36\%. An Apache-2.0 Cornac-compatible implementation is released.
 \end{abstract}
 
 \section{Introduction}
@@ -79,55 +79,64 @@ We form a leave-one-out whitened content similarity $s^{\text{cr}}_{ui} = (\math
 \section{Experiments \& Results}
 We evaluate on four open-source Cornac datasets with 384-d \texttt{all-MiniLM-L6-v2} embeddings: CiteULike-a (5,551 users / 3,609 items / 101,237 interactions), MovieLens 100K (938 / 940 / 52,003), MovieLens 1M (6,034 / 2,766 / 568,892), and Amazon Clothing (4,295 / 3,039 / 12,277).
 
+\paragraph{Protocol.} Warm-start uses an 80/20 \texttt{RatioSplit}; cold-start removes 20\% of items from training entirely and ranks every test user over all items (\texttt{exclude\_unknowns=False}). Every configuration is repeated over five split seeds (42, 1, 2, 3, 4), and we report mean $\pm$ sample standard deviation; differences below about one standard deviation should be read as ties. All interactions are binarized before splitting, so every model receives the same implicit feedback ContentVAE uses internally, and \texttt{EASE}$^R$ is run with \texttt{posB=False} (no non-negativity clipping), matching ContentVAE's zero-diagonal branch. ``VAE off'' sets \texttt{vae\_weight=0} to isolate the VAE. For cold-start \texttt{VBPR}/\texttt{AMR} we also report variants whose untrained, randomly initialized ID factors for unseen items are zeroed. $^\dagger$\texttt{ItemKNN} and \texttt{VMF} are rating-prediction models that give near-constant scores on binary data and are listed for completeness only.
+
+\paragraph{Findings.} ContentVAE beats every Cornac content-aware model and \texttt{VAECF} on warm-start. It ties \texttt{EASE}$^R$ on CiteULike-a (0.2502 vs.\ 0.2510) and MovieLens 1M (0.3340 vs.\ 0.3348), trails it on MovieLens 100K (0.3039 vs.\ 0.3213), and exceeds it on Amazon Clothing (0.1183 vs.\ 0.0950). Removing the VAE changes NDCG@10 by only 0.000--0.005, so the zero-diagonal linear branch drives most of the warm-start accuracy. In cold-start, \texttt{ContentVAE\_content} has the best mean on every dataset; its margin over \texttt{ContentRidge} is clear on MovieLens 1M (+28.2\%), within noise on MovieLens 100K and CiteULike-a, and a tie on Amazon Clothing (+0.5\%).
+
 \begin{table}[h]
 \centering
-\caption{Warm-start NDCG@10 (80/20 \texttt{RatioSplit}, \texttt{seed=42}).}
-\small
+\caption{Warm-start NDCG@10 (80/20 \texttt{RatioSplit}), mean $\pm$ std over five split seeds. Bold: best mean per dataset (ablation row not ranked).}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
 \begin{tabular}{lcccc}
 \toprule
 Model & CiteULike-a & ML-100K & ML-1M & Amazon Clothing \\
 \midrule
-MostPop & 0.0398 & 0.1563 & 0.1566 & 0.0210 \\
-BPR & 0.0775 & 0.2624 & 0.2692 & 0.0218 \\
-ItemKNN & 0.1025 & 0.0023 & 0.0032 & 0.0518 \\
-BiVAECF & 0.1079 & 0.2611 & 0.2338 & 0.0086 \\
-VAECF (Mult-VAE) & 0.1817 & 0.2963 & 0.2934 & 0.0745 \\
-EASE$^R$ ($\lambda=500$) & 0.1908 & 0.2859 & 0.2858 & 0.0992 \\
-EASE$^R$ (auto-$\lambda$) & 0.2342 & 0.2477 & 0.2749 & 0.0887 \\
+MostPop & 0.0388$\pm$0.0008 & 0.1583$\pm$0.0035 & 0.1560$\pm$0.0008 & 0.0229$\pm$0.0023 \\
+BPR & 0.0783$\pm$0.0018 & 0.2602$\pm$0.0036 & 0.2685$\pm$0.0010 & 0.0232$\pm$0.0027 \\
+ItemKNN$^\dagger$ & 0.1032$\pm$0.0013 & 0.0318$\pm$0.0011 & 0.0084$\pm$0.0008 & 0.0652$\pm$0.0041 \\
+BiVAECF & 0.1087$\pm$0.0044 & 0.2667$\pm$0.0057 & 0.2373$\pm$0.0043 & 0.0099$\pm$0.0048 \\
+VAECF (Mult-VAE) & 0.1787$\pm$0.0029 & 0.2968$\pm$0.0033 & 0.2941$\pm$0.0040 & 0.0742$\pm$0.0026 \\
+EASE$^R$ ($\lambda$=500) & 0.1924$\pm$0.0016 & \textbf{0.3213$\pm$0.0029} & \textbf{0.3348$\pm$0.0013} & 0.0950$\pm$0.0034 \\
+EASE$^R$ (auto-$\lambda$) & \textbf{0.2510$\pm$0.0016} & 0.3073$\pm$0.0031 & 0.3296$\pm$0.0013 & 0.0948$\pm$0.0039 \\
 \midrule
-BiVAECF\_CAP & 0.1106 & 0.2662 & 0.2367 & 0.0052 \\
-VBPR & 0.0965 & 0.2046 & 0.2252 & 0.0748 \\
-AMR & 0.0699 & 0.2261 & 0.2450 & 0.0670 \\
-VMF & 0.0300 & 0.0545 & 0.0343 & 0.0464 \\
-ContentRidge & 0.0227 & 0.0147 & 0.0614 & 0.1126 \\
+BiVAECF\_CAP & 0.1119$\pm$0.0015 & 0.2662$\pm$0.0061 & 0.2353$\pm$0.0081 & 0.0066$\pm$0.0018 \\
+VBPR & 0.0939$\pm$0.0023 & 0.2058$\pm$0.0048 & 0.2215$\pm$0.0023 & 0.0704$\pm$0.0045 \\
+AMR & 0.0689$\pm$0.0018 & 0.2240$\pm$0.0061 & 0.2481$\pm$0.0041 & 0.0685$\pm$0.0032 \\
+VMF$^\dagger$ & 0.0343$\pm$0.0053 & 0.0030$\pm$0.0011 & 0.0010$\pm$0.0003 & 0.0602$\pm$0.0022 \\
+ContentRidge ($\alpha$=10) & 0.0226$\pm$0.0005 & 0.0159$\pm$0.0014 & 0.0627$\pm$0.0012 & 0.1073$\pm$0.0059 \\
 \midrule
-\textbf{ContentVAE\_hybrid (Ours)} & \textbf{0.2536} & \textbf{0.2989} & \textbf{0.3346} & 0.1206 \\
-\textbf{ContentVAE\_content (Ours)} & 0.0736 & 0.1290 & 0.1979 & \textbf{0.1231} \\
+\textbf{ContentVAE\_hybrid (Ours)} & 0.2502$\pm$0.0025 & 0.3039$\pm$0.0031 & 0.3340$\pm$0.0014 & 0.1177$\pm$0.0050 \\
+ContentVAE\_hybrid, VAE off (ablation) & 0.2502$\pm$0.0021 & 0.2994$\pm$0.0036 & 0.3314$\pm$0.0013 & 0.1155$\pm$0.0041 \\
+\textbf{ContentVAE\_content (Ours)} & 0.0749$\pm$0.0025 & 0.1242$\pm$0.0064 & 0.1961$\pm$0.0029 & \textbf{0.1183$\pm$0.0050} \\
 \bottomrule
 \end{tabular}
 \end{table}
 
 \begin{table}[h]
 \centering
-\caption{Cold-start NDCG@10 (20\% strictly unseen items, all-item ranking).}
-\small
+\caption{Cold-start NDCG@10 (20\% strictly unseen items, all-item ranking), mean $\pm$ std over five split seeds.}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
 \begin{tabular}{lcccc}
 \toprule
 Model & CiteULike-a & ML-100K & ML-1M & Amazon Clothing \\
 \midrule
-ContentCosine & 0.0129 & 0.0088 & 0.0180 & 0.1007 \\
-ContentRidge & 0.0262 & 0.0209 & 0.0807 & 0.1175 \\
-VBPR (Cornac) & 0.0081 & 0.0022 & 0.0003 & 0.0301 \\
-AMR (Cornac) & 0.0128 & 0.0265 & 0.0380 & 0.0490 \\
+ContentCosine & 0.0138$\pm$0.0022 & 0.0146$\pm$0.0141 & 0.0164$\pm$0.0043 & 0.0995$\pm$0.0067 \\
+ContentRidge ($\alpha$=10) & 0.0271$\pm$0.0022 & 0.0194$\pm$0.0047 & 0.0784$\pm$0.0065 & 0.1151$\pm$0.0056 \\
+VBPR & 0.0083$\pm$0.0007 & 0.0023$\pm$0.0005 & 0.0007$\pm$0.0002 & 0.0343$\pm$0.0037 \\
+AMR & 0.0151$\pm$0.0018 & 0.0166$\pm$0.0063 & 0.0356$\pm$0.0060 & 0.0523$\pm$0.0031 \\
+VBPR, unseen-item ID factors zeroed & 0.0083$\pm$0.0006 & 0.0025$\pm$0.0004 & 0.0006$\pm$0.0001 & 0.0361$\pm$0.0046 \\
+AMR, unseen-item ID factors zeroed & 0.0151$\pm$0.0015 & 0.0169$\pm$0.0043 & 0.0364$\pm$0.0055 & 0.0524$\pm$0.0035 \\
 \midrule
-\textbf{ContentVAE\_hybrid (Ours)} & 0.0222 & 0.0343 & 0.0360 & 0.0812 \\
-\textbf{ContentVAE\_content (Ours)} & \textbf{0.0288} & \textbf{0.0380} & \textbf{0.1022} & \textbf{0.1187} \\
+\textbf{ContentVAE\_hybrid (Ours)} & 0.0218$\pm$0.0006 & 0.0262$\pm$0.0048 & 0.0393$\pm$0.0040 & 0.0816$\pm$0.0037 \\
+\textbf{ContentVAE\_content (Ours)} & \textbf{0.0289$\pm$0.0012} & \textbf{0.0264$\pm$0.0078} & \textbf{0.1005$\pm$0.0119} & \textbf{0.1157$\pm$0.0072} \\
 \bottomrule
 \end{tabular}
 \end{table}
 
 \section{Conclusion}
-ContentVAE unifies leak-free ZCA whitening, dual-stream residual variational modeling, and a calibrated collaborative-content bridge to outperform Cornac's collaborative and content-aware baselines across four diverse datasets in both warm-start and strict cold-start regimes.
+ContentVAE scores warm and strictly unseen items in a single model on one calibrated scale. Across four datasets and five split seeds it outperforms Cornac's content-aware models and Mult-VAE on warm-start ranking, matches a properly configured \texttt{EASE}$^R$ on denser catalogs while clearly exceeding it on ultra-sparse data, and in content-only mode attains the best mean cold-start NDCG@10 on all four datasets. Most of the warm-start accuracy comes from the zero-diagonal linear branch rather than the VAE; strengthening the variational component's contribution is future work. Defaults were tuned on CiteULike-a, and scaling beyond the $\sim$3.6K-item catalogs evaluated here is untested.
 
 \begin{thebibliography}{20}
 \bibitem{schein2002methods} A. I. Schein et al. Methods and metrics for cold-start recommendations. \emph{SIGIR}, 2002.
