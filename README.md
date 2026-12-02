@@ -250,7 +250,7 @@ contentvae/
 │   ├── benchmarks/              # Cross-dataset summary, JSON, per-dataset logs, and per-seed runs/
 │   └── ablations/               # Development & ablation study logs
 ├── tests/
-│   └── test_contentvae.py       # Unit tests (warm, cold, content-only, score parity, determinism)
+│   └── test_contentvae.py       # Unit tests (warm, cold, content-only, score parity, determinism, torch-free import)
 ├── docs/
 │   ├── CORNAC_PR.md             # Cornac upstream PR summary & integration guide
 │   └── USE_CASES.md             # Cross-industry use cases & production playbook
@@ -260,6 +260,7 @@ contentvae/
 │   ├── contentvae_preprint.tex  # arXiv-ready LaTeX source
 │   └── figures/                 # Architecture & benchmark charts (make_benchmark_figure.py rebuilds the latter)
 ├── .github/workflows/ci.yml     # Automated GitHub Actions unit tests
+├── CITATION.cff                 # Citation metadata (GitHub "Cite this repository")
 ├── pyproject.toml
 ├── requirements.txt
 └── LICENSE
@@ -269,14 +270,15 @@ contentvae/
 
 ## Citation
 
-If you use **ContentVAE** in your research or production systems, please cite:
+If you use **ContentVAE** in your research or production systems, please cite the preprint below (also available via GitHub's **Cite this repository** button, from [CITATION.cff](CITATION.cff)):
 
 ```bibtex
-@article{ramagundam2026contentvae,
-  title   = {ContentVAE: Whitened Residual Content-Aware Variational Autoencoder for Warm-Start and Cold-Start Top-N Recommendation},
-  author  = {Ramagundam, Shashishekhar and Karne, Niharika},
-  year    = {2026},
-  note    = {Preprint}
+@misc{ramagundam2026contentvae,
+  title        = {ContentVAE: Whitened Residual Content-Aware Variational Autoencoder for Warm-Start and Cold-Start Top-N Recommendation},
+  author       = {Ramagundam, Shashishekhar and Karne, Niharika},
+  year         = {2026},
+  howpublished = {\url{https://github.com/shashishekhar37/contentvae}},
+  note         = {Preprint}
 }
 ```
 

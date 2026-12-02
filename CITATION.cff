@@ -1,0 +1,34 @@
+cff-version: 1.2.0
+message: "If you use ContentVAE in your research, please cite the preprint below."
+title: "ContentVAE"
+type: software
+authors:
+  - family-names: Ramagundam
+    given-names: Shashishekhar
+    affiliation: Comcast
+  - family-names: Karne
+    given-names: Niharika
+    affiliation: Amtrak
+version: 0.1.0
+license: Apache-2.0
+repository-code: "https://github.com/shashishekhar37/contentvae"
+keywords:
+  - recommender systems
+  - cold-start recommendation
+  - variational autoencoder
+  - content-aware recommendation
+  - cornac
+preferred-citation:
+  type: generic
+  title: "ContentVAE: Whitened Residual Content-Aware Variational Autoencoder for Warm-Start and Cold-Start Top-N Recommendation"
+  authors:
+    - family-names: Ramagundam
+      given-names: Shashishekhar
+      affiliation: Comcast
+    - family-names: Karne
+      given-names: Niharika
+      affiliation: Amtrak
+  year: 2026
+  month: 12
+  notes: "Preprint"
+  url: "https://github.com/shashishekhar37/contentvae/blob/main/paper/contentvae_preprint.pdf"

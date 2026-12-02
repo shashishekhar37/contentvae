@@ -31,6 +31,13 @@ class ContentVAE(Recommender):
     collab_lamb : float or None
         L2 regularization for the collaborative Gram matrix. If None, adapts
         automatically to ``1.5 * mean_item_degree`` (minimum 10.0).
+
+    References
+    ----------
+    * Ramagundam, S., & Karne, N. (2026). ContentVAE: Whitened Residual
+      Content-Aware Variational Autoencoder for Warm-Start and Cold-Start
+      Top-N Recommendation. Preprint.
+      https://github.com/shashishekhar37/contentvae
     """
 
     def __init__(
