@@ -22,10 +22,10 @@
 ## 2. Detailed Industry Playbooks
 
 ### 2.1 Media Streaming & Entertainment (SVOD, AVOD, FAST, Music, Podcasts)
-Most movie and series catalogs contain **5K–30K active titles**, placing them directly in `ContentVAE`'s optimal accuracy and speed range (~13–15s CPU training on 569K interactions).
+Most movie and series catalogs contain **5K–30K active titles**, a size range the benchmarks cover directly (MovieLens 1M: 2.8K items and 569K interactions train in well under a minute on CPU).
 
 - **Day-0 New Releases & Originals:** Newly released movies, series premieres, and freshly licensed library drops have zero watch history on launch day. `ContentVAE` scores them immediately from metadata embeddings and calibrates their scores onto the same scale as established hits (`align(s_cr)`), preventing warm-item biases from burying new titles.
-- **Unified "Recommended for You" Home Rows:** Replaces separate CF + rules/metadata blending pipelines with one unified hybrid model (`item_dropout=0.3`). On MovieLens 1M with IMDb plot synopses, `ContentVAE_hybrid` outperforms `VAECF` by **+14.0%**, `EASEᴿ` by **+17.1%**, and `AMR` by **+36.6%** on warm `NDCG@10` while scoring cold items natively.
+- **Unified "Recommended for You" Home Rows:** Replaces separate CF + rules/metadata blending pipelines with one unified hybrid model (`item_dropout=0.3`). On MovieLens 1M with IMDb plot synopses, `ContentVAE_hybrid` matches a well-tuned `EASEᴿ` on warm `NDCG@10` (0.3340 vs. 0.3348) and beats `VAECF` by **+13.6%** and `AMR` by **+34.6%**. It also scores cold items natively, which `EASEᴿ` cannot.
 - **Long-Tail, Indie & Regional Catalog Discovery:** Leak-free ZCA/ridge whitening strips out generic synopsis overlap and highlights fine-grained themes, mood, and sub-genres so niche documentaries, foreign films, and back-catalog gems surface alongside blockbusters.
 - **Ephemeral Content (News Clips, Sports Highlights, Daily Episodes):** Short-lived clips expire before dense collaborative graphs form; `ContentVAE_content` (`item_dropout=1.0`) scores them immediately from viewer watch history + clip text/transcript embeddings.
 - **Music & Podcast Discovery:** New singles, indie artists, and newly published podcast episodes can be scored from audio embeddings (e.g., CLAP/MERT) concatenated with show notes/transcripts.
@@ -42,7 +42,7 @@ ContentVAE(name="Ephemeral_content", item_dropout=1.0, vae_weight=0.5, latent_di
 
 ### 2.2 E-Commerce, Fashion & Online Marketplaces
 - **Seasonal Drops & New SKU Launches:** Fashion, electronics, and home goods catalogs turn over continuously. New SKUs launch with zero clicks or purchases, yet need immediate placement in personalized feeds and email campaigns.
-- **Ultra-Sparse & Boutique Catalogs:** At <0.1% interaction density (as in **Amazon Clothing**, 0.094% density), pure collaborative models degrade severely (`VAECF` 0.0745, `BiVAECF_CAP` 0.0052). `ContentVAE_content` achieves **0.1231** warm `NDCG@10` (+65% over `VAECF`, +64.6% over `VBPR`, +24.1% over `EASEᴿ`) and leads cold-start ranking as well.
+- **Ultra-Sparse & Boutique Catalogs:** At <0.1% interaction density (as in **Amazon Clothing**, 0.094% density), pure collaborative models degrade severely (`VAECF` 0.0742, `BiVAECF_CAP` 0.0066). `ContentVAE_content` achieves **0.1183** warm `NDCG@10` (+59% over `VAECF`, +68% over `VBPR`, +24.5% over the best `EASEᴿ`; mean of 5 seeds) and ties `ContentRidge` for the lead on cold-start ranking.
 - **Multimodal Product Understanding:** Concatenate text embeddings (title, bullets, material, brand) with visual embeddings (CLIP/SigLIP product photos) into a single `FeatureModality` matrix — ZCA whitening automatically decorrelates redundant cross-modal dimensions.
 
 ---
@@ -56,7 +56,7 @@ ContentVAE(name="Ephemeral_content", item_dropout=1.0, vae_weight=0.5, latent_di
 
 ### 2.4 Publishing, News, & Research Platforms
 - **Breaking News & Newsletter Personalization:** Articles have short shelf lives (hours to days). `ContentVAE_content` matches a reader's historical reading profile to newly published stories in milliseconds using title + lead-paragraph embeddings.
-- **Academic & Enterprise Knowledge Discovery:** On **CiteULike-a** (titles + abstracts), `ContentVAE_hybrid` improves warm `NDCG@10` by **+129.3%** over `BiVAECF_CAP`, **+39.6%** over `VAECF`, and **+8.3%** over tuned `EASEᴿ`, while `ContentVAE_content` outperforms `AMR` by **+125.0%** and `ContentRidge` by **+9.9%** on strictly unseen papers. Directly applicable to corporate intranets, legal/medical literature search, and developer documentation hubs.
+- **Academic & Enterprise Knowledge Discovery:** On **CiteULike-a** (titles + abstracts), `ContentVAE_hybrid` improves warm `NDCG@10` by **+124%** over `BiVAECF_CAP` and **+40%** over `VAECF`, and ties a well-tuned `EASEᴿ`. On strictly unseen papers, `ContentVAE_content` outperforms `AMR` by **+91%** and `ContentRidge` by **+6.6%** (mean of 5 seeds). Directly applicable to corporate intranets, legal/medical literature search, and developer documentation hubs.
 
 ---
 
@@ -113,7 +113,7 @@ When a brand-new item enters your catalog between model training runs:
 |---|---|---|
 | **Catalog ≤ ~30K items, moderate/high density (≥ 0.3%)** | `item_dropout=0.3`, `vae_weight=0.30`, `content_weight=0.25` | Captures full warm collaborative lift + unified cold-start scoring |
 | **Ultra-sparse catalog (< 0.2% density) or heavy cold-start focus** | `item_dropout=1.0`, `vae_weight=0.50` | Avoids noisy collaborative overfitting; strongest strictly cold-start ranking |
-| **Large catalog (> 50K–1M items, e.g., episode- or SKU-level)** | `item_dropout=1.0` (or score at series/parent-SKU level) | Avoids $O(I_{\text{tr}}^3)$ dense Gram inversion; scales linearly in catalog size and plugs into FAISS/ScaNN |
+| **Large catalog (> 50K–1M items, e.g., episode- or SKU-level)** | `item_dropout=1.0` (or score at series/parent-SKU level) | Avoids the $O(I_{\text{tr}}^3)$ dense Gram inversion. **Not yet benchmarked at this scale:** the current implementation also builds a dense users × items matrix, so it needs a sparse-input rewrite before catalogs this large |
 | **Non-text / Multimodal domains** | Concatenate L2-normalized text + image/audio + structured metadata vectors | `ContentVAE` accepts any dense float matrix via `FeatureModality`; ZCA whitening balances scales across dimensions |
 
 ---
