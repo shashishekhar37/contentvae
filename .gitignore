@@ -28,3 +28,6 @@ Thumbs.db
 
 # Generated dataset caches (reproduce via `python benchmarks/prepare_datasets.py`)
 benchmarks/data/*.npz
+
+# Rust
+**/target/

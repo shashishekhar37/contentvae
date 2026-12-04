@@ -1,0 +1,16 @@
+# Two communities: A–D co-occur, E–F co-occur. Repeated rows stay binary.
+user,item
+u1,A
+u1,B
+u1,C
+u1,A
+u2,A
+u2,B
+u3,A
+u3,B
+u3,D
+u4,E
+u4,F
+u5,E
+u5,F
+u6,E
