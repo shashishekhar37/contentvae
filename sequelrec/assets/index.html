@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sequel</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --paper: #f3ecdf;
+      --ink: #1d1914;
+      --muted: #6d6458;
+      --line: #d9cbb6;
+      --green: #0e6b52;
+      --green-deep: #094736;
+      --card: #fffaf3;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background:
+        radial-gradient(900px 420px at 10% -10%, #efe2cc 0%, transparent 60%),
+        var(--paper);
+      color: var(--ink);
+      font-family: "Avenir Next", "Segoe UI", sans-serif;
+    }
+    main {
+      max-width: 720px;
+      margin: 0 auto;
+      padding: 48px 20px 80px;
+    }
+    p.kicker {
+      margin: 0 0 8px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      font-size: 12px;
+      color: var(--green);
+      font-weight: 700;
+    }
+    h1 {
+      margin: 0;
+      font-family: "Iowan Old Style", Palatino, "Palatino Linotype", serif;
+      font-size: 64px;
+      font-weight: 600;
+      letter-spacing: -0.03em;
+      line-height: 0.95;
+    }
+    p.lede {
+      margin: 14px 0 28px;
+      max-width: 38em;
+      color: var(--muted);
+      font-size: 18px;
+      line-height: 1.45;
+    }
+    form {
+      display: flex;
+      gap: 10px;
+      align-items: stretch;
+    }
+    input[type="text"] {
+      flex: 1;
+      border: 1px solid var(--line);
+      background: var(--card);
+      color: var(--ink);
+      border-radius: 12px;
+      padding: 14px 16px;
+      font: inherit;
+      font-size: 16px;
+    }
+    button {
+      border: 0;
+      border-radius: 12px;
+      background: var(--green);
+      color: white;
+      font: inherit;
+      font-weight: 650;
+      padding: 0 18px;
+      cursor: pointer;
+    }
+    button:hover { background: var(--green-deep); }
+    .examples {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 14px 0 28px;
+    }
+    .examples button {
+      background: transparent;
+      color: var(--ink);
+      border: 1px solid var(--line);
+      padding: 8px 12px;
+      font-weight: 600;
+      font-size: 14px;
+    }
+    .examples button:hover { border-color: var(--green); color: var(--green-deep); }
+    #status { min-height: 1.2em; color: var(--muted); margin: 0 0 12px; }
+    ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+    li {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 12px 14px 14px;
+    }
+    .row { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
+    .name { font-size: 18px; font-weight: 700; }
+    .score { color: var(--muted); font-variant-numeric: tabular-nums; }
+    .bar {
+      margin-top: 8px;
+      height: 6px;
+      border-radius: 99px;
+      background: #efe4d2;
+      overflow: hidden;
+    }
+    .bar span {
+      display: block;
+      height: 100%;
+      background: var(--green);
+      border-radius: inherit;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <p class="kicker">Next item</p>
+    <h1>Sequel</h1>
+    <p class="lede">Type the session so far, in order. Sequel scores what usually comes next from forward transitions, with the latest step counting the most.</p>
+    <form id="form">
+      <input id="session" type="text" placeholder="home, world" autocomplete="off" aria-label="Session so far">
+      <button id="go" type="submit">Recommend</button>
+    </form>
+    <div class="examples">
+      <button type="button" data-items="home, world">home, world</button>
+      <button type="button" data-items="jazz, piano">jazz, piano</button>
+      <button type="button" data-items="shoes">shoes</button>
+      <button type="button" data-items="">popular now</button>
+    </div>
+    <p id="status"></p>
+    <ol id="results"></ol>
+  </main>
+  <script>
+    const form = document.getElementById("form");
+    const input = document.getElementById("session");
+    const status = document.getElementById("status");
+    const results = document.getElementById("results");
+
+    function parseItems(text) {
+      return text.split(",").map((part) => part.trim()).filter(Boolean);
+    }
+
+    async function recommend(text) {
+      status.textContent = "Scoring…";
+      results.replaceChildren();
+      const response = await fetch("/api/recommend", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ items: parseItems(text), n: 8 })
+      });
+      const payload = await response.json();
+      if (!response.ok) {
+        status.textContent = payload.error || "Could not score that session.";
+        return;
+      }
+      const rows = payload.recommendations || [];
+      if (rows.length === 0) {
+        status.textContent = "No next item for that session.";
+        return;
+      }
+      status.textContent = rows.length === 1 ? "1 next item" : rows.length + " next items";
+      const top = rows[0].score || 1;
+      for (const row of rows) {
+        const item = document.createElement("li");
+        const head = document.createElement("div");
+        head.className = "row";
+        const name = document.createElement("div");
+        name.className = "name";
+        name.textContent = row.item_id;
+        const score = document.createElement("div");
+        score.className = "score";
+        score.textContent = Number(row.score).toFixed(3);
+        head.append(name, score);
+        const bar = document.createElement("div");
+        bar.className = "bar";
+        const fill = document.createElement("span");
+        fill.style.width = Math.max(4, Math.round((row.score / top) * 100)) + "%";
+        bar.append(fill);
+        item.append(head, bar);
+        results.append(item);
+      }
+    }
+
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      recommend(input.value);
+    });
+    for (const button of document.querySelectorAll(".examples button")) {
+      button.addEventListener("click", () => {
+        input.value = button.dataset.items || "";
+        recommend(input.value);
+      });
+    }
+  </script>
+</body>
+</html>
