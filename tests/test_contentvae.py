@@ -186,6 +186,85 @@ class TestContentVAE(unittest.TestCase):
         with self.assertRaises(ScoreException):
             model.score(0, 99999)
 
+    def _fit_small(self, **kwargs):
+        rs = RatioSplit(
+            data=self.triples,
+            test_size=0.2,
+            seed=42,
+            item_feature=FeatureModality(features=self.feats, ids=self.item_ids),
+            verbose=False,
+        )
+        params = dict(
+            latent_dim=8,
+            hidden_dim=16,
+            content_hidden=8,
+            n_epochs=3,
+            batch_size=16,
+            seed=42,
+        )
+        params.update(kwargs)
+        model = ContentVAE(**params)
+        model.fit(rs.train_set)
+        return model
+
+    def test_collab_lamb_rebuild_roundtrip(self):
+        model = self._fit_small()
+        baseline = model.score(0).copy()
+        lamb = model.resolved_lamb
+        self.assertIsNotNone(model._B_cf)
+        model.set_collab_lamb(lamb * 20.0)
+        self.assertFalse(np.allclose(baseline, model.score(0), atol=1e-5))
+        model.set_collab_lamb(lamb)
+        np.testing.assert_allclose(baseline, model.score(0), atol=1e-5)
+
+    def test_score_weights_apply_without_refit(self):
+        model = self._fit_small()
+        baseline = model.score(0).copy()
+        model.set_score_weights(vae_weight=0.0, content_weight=0.0)
+        self.assertFalse(np.allclose(baseline, model.score(0), atol=1e-5))
+        model.set_score_weights(vae_weight=0.30, content_weight=0.25)
+        np.testing.assert_allclose(baseline, model.score(0), atol=1e-5)
+
+    def test_large_catalog_skips_collaborative_inverse(self):
+        model = self._fit_small(max_collab_items=1)
+        self.assertIsNone(model._B_cf)
+        scores = model.score(0)
+        self.assertEqual(scores.shape[0], model.total_items)
+        self.assertTrue(np.all(np.isfinite(scores)))
+        self.assertAlmostEqual(model.score(0, 0), float(scores[0]), places=5)
+
+    def test_cold_align_content_keeps_score_parity(self):
+        cold_ids = {f"i{i}" for i in range(24, 30)}
+        train_data = [(u, i, r) for u, i, r in self.triples if i not in cold_ids]
+        train_users = {u for u, _, _ in train_data}
+        test_data = [(u, i, r) for u, i, r in self.triples if i in cold_ids and u in train_users]
+        cold_eval = BaseMethod.from_splits(
+            train_data=train_data,
+            test_data=test_data,
+            exclude_unknowns=False,
+            item_feature=FeatureModality(features=self.feats, ids=self.item_ids),
+            verbose=False,
+        )
+        model = ContentVAE(
+            latent_dim=8,
+            hidden_dim=16,
+            content_hidden=8,
+            n_epochs=3,
+            batch_size=16,
+            seed=42,
+            cold_align="content",
+        )
+        model.fit(cold_eval.train_set)
+        self.assertGreater(model.total_items, model.num_items)
+        aligned = model.score(0).copy()
+        model.set_cold_align("warm_bridge")
+        shifted = model.score(0)
+        self.assertFalse(np.allclose(aligned[model.num_items :], shifted[model.num_items :], atol=1e-6))
+        np.testing.assert_allclose(aligned[: model.num_items], shifted[: model.num_items], atol=1e-5)
+        model.set_cold_align("content")
+        cold_idx = model.num_items
+        self.assertAlmostEqual(model.score(0, cold_idx), float(aligned[cold_idx]), places=5)
+
 
 if __name__ == "__main__":
     unittest.main()

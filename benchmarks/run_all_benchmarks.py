@@ -35,6 +35,7 @@ BENCHMARKS_DIR = os.path.join(PROJECT_ROOT, "benchmarks")
 DATA_DIR = os.path.join(BENCHMARKS_DIR, "data")
 RESULTS_DIR = os.path.join(PROJECT_ROOT, "results", "benchmarks")
 RUNS_DIR = os.path.join(RESULTS_DIR, "runs")
+TUNED_PATH = os.path.join(PROJECT_ROOT, "results", "tuning", "blend_search.json")
 os.makedirs(RUNS_DIR, exist_ok=True)
 DATASETS = ["citeulike", "movielens_100k", "movielens_1m", "amazon_clothing"]
 DEFAULT_SEEDS = [42, 1, 2, 3, 4]
@@ -143,6 +144,21 @@ def format_table(results_dict, cols=METRIC_COLS):
     return "\n".join(rows)
 
 
+def hybrid_kwargs(dataset, seed):
+    """Hybrid ContentVAE settings. Per-dataset keys come from the validation search."""
+    kwargs = dict(name="ContentVAE_hybrid", item_dropout=0.3, seed=seed, verbose=False)
+    if not os.path.exists(TUNED_PATH):
+        return kwargs
+    with open(TUNED_PATH) as handle:
+        adopted = json.load(handle).get("datasets", {}).get(dataset, {}).get("adopted")
+    if not adopted:
+        return kwargs
+    for key in ("collab_lamb", "vae_weight", "content_weight", "cold_align"):
+        if adopted.get(key) is not None:
+            kwargs[key] = adopted[key]
+    return kwargs
+
+
 def vbpr_kwargs(name, seed):
     return dict(
         name=name, k=32, k2=32, n_epochs=50, batch_size=512, learning_rate=0.005,
@@ -197,7 +213,7 @@ def run_dataset(name, seed=42):
         EASE(name="EASE(l=500)", lamb=500.0, posB=False, verbose=False),
         EASE(name="EASE(auto-l)", lamb=auto_lamb, posB=False, verbose=False),
         ContentRidge(alpha=10.0),
-        ContentVAE(name="ContentVAE_hybrid", item_dropout=0.3, seed=seed, verbose=False),
+        ContentVAE(**hybrid_kwargs(name, seed)),
         ContentVAE(name="ContentVAE_hybrid_noVAE", item_dropout=0.3, vae_weight=0.0, seed=seed, verbose=False),
         ContentVAE(name="ContentVAE_content", item_dropout=1.0, vae_weight=0.5, seed=seed, verbose=False),
     ]
@@ -238,7 +254,7 @@ def run_dataset(name, seed=42):
         AMR(**vbpr_kwargs("AMR", seed)),
         VBPRContent(**vbpr_kwargs("VBPR_content", seed)),
         AMRContent(**vbpr_kwargs("AMR_content", seed)),
-        ContentVAE(name="ContentVAE_hybrid", item_dropout=0.3, seed=seed, verbose=False),
+        ContentVAE(**hybrid_kwargs(name, seed)),
         ContentVAE(name="ContentVAE_content", item_dropout=1.0, vae_weight=0.5, seed=seed, verbose=False),
     ]
     with tempfile.TemporaryDirectory() as tmpdir:

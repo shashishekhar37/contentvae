@@ -30,8 +30,24 @@ def get_encoder():
     return _ST_MODEL
 
 
-def build_and_save(name, feedback, texts, item_ids, min_item_interactions=5, min_user_interactions=5, meta=None):
-    """Filter feedback to items with content + minimum support, encode texts, and save .npz."""
+def build_and_save(
+    name,
+    feedback,
+    texts,
+    item_ids,
+    min_item_interactions=5,
+    min_user_interactions=5,
+    meta=None,
+    side_by_id=None,
+    save=True,
+    out=None,
+):
+    """Filter feedback to items with content + minimum support, encode texts, and save .npz.
+
+    ``side_by_id`` maps a raw item id to an extra feature vector. Each block is
+    L2-normalized on its own, then concatenated. ``out``, when given, receives
+    ``triples``, ``emb``, and ``item_ids`` for callers that evaluate in memory.
+    """
     id2text = {}
     for tid, txt in zip(item_ids, texts):
         tid_s = str(tid)
@@ -63,6 +79,12 @@ def build_and_save(name, feedback, texts, item_ids, min_item_interactions=5, min
     raw_texts = [id2text[i] for i in items_sorted]
     st = get_encoder()
     emb = st.encode(raw_texts, normalize_embeddings=True, show_progress_bar=False).astype(np.float32)
+    if side_by_id:
+        from side_features import stack_side
+
+        side, matched = stack_side(items_sorted, side_by_id)
+        emb = concat_feature_blocks(emb, side)
+        print(f"[{name}] side features matched {matched}/{len(items_sorted)}, dim={emb.shape[1]}", flush=True)
 
     triples_u = np.array([umap[u] for u, _, _ in fb])
     triples_i = np.array([imap[i] for _, i, _ in fb])
@@ -70,14 +92,20 @@ def build_and_save(name, feedback, texts, item_ids, min_item_interactions=5, min
     str_item_ids = np.array([str(idx) for idx in range(len(items_sorted))])
 
     out_path = os.path.join(DATA_DIR, f"{name}.npz")
-    np.savez_compressed(
-        out_path,
-        emb=emb,
-        users=triples_u,
-        items=triples_i,
-        ratings=triples_r,
-        item_ids=str_item_ids,
-    )
+    if save:
+        np.savez_compressed(
+            out_path,
+            emb=emb,
+            users=triples_u,
+            items=triples_i,
+            ratings=triples_r,
+            item_ids=str_item_ids,
+        )
+    if out is not None:
+        out["emb"] = emb
+        out["triples"] = [(u, i, 1.0) for u, i in zip(triples_u.tolist(), triples_i.tolist())]
+        out["item_ids"] = str_item_ids.tolist()
+        out["raw_item_ids"] = items_sorted
 
     density = len(fb) / (len(users_sorted) * len(items_sorted)) if users_sorted and items_sorted else 0.0
     info = {
@@ -99,6 +127,13 @@ def build_and_save(name, feedback, texts, item_ids, min_item_interactions=5, min
         flush=True,
     )
     return info
+
+
+def concat_feature_blocks(text_emb, side):
+    """L2-normalize a text block and a side block, then concatenate columns."""
+    from side_features import l2_rows
+
+    return np.concatenate([l2_rows(text_emb), l2_rows(side)], axis=1)
 
 
 def main():
