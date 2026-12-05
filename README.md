@@ -268,6 +268,24 @@ contentvae/
 
 ---
 
+## Rust MostPop parity
+
+`rust/recore` is the start of a Rust experiment core. It loads the filtered interaction list, reproduces Cornac's seeded 80/20 `RatioSplit` (`numpy.random.RandomState`), fits MostPop, and scores NDCG@10 and Recall@10 with Cornac's metric formulas. Ties break toward the lower item index.
+
+```bash
+python benchmarks/export_interactions.py
+cargo run --manifest-path rust/Cargo.toml --release --bin recore-mostpop -- \
+  --check --data-dir benchmarks/data --runs results/benchmarks/runs
+```
+
+`export_interactions.py` uses `benchmarks/data/<name>.npz` when that cache already exists, and otherwise rebuilds the same text join and core filter as `prepare_datasets.py` without encoding embeddings. The checker passes when every seed is within 0.0005 of the published warm-start NDCG@10. MovieLens 1M matches the published 4 decimals on all five seeds. CiteULike matches four seeds; seed 1 moves by 0.0001 because Cornac breaks popularity ties with `np.argpartition`. A fresh Cornac 3.3.1 run on MovieLens 100K itself sits about 0.0003 below the published per-seed values, so those rows are inside the tolerance without landing on the same rounded thousandth.
+
+Unit tests for the generator, the split, and a tie-free Cornac fixture do not need the datasets:
+
+```bash
+cargo test --manifest-path rust/Cargo.toml
+```
+
 ## Citation
 
 If you use **ContentVAE** in your research or production systems, please cite the preprint below (also available via GitHub's **Cite this repository** button, from [CITATION.cff](CITATION.cff)):
