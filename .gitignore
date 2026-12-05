@@ -26,5 +26,10 @@ htmlcov/
 .DS_Store
 Thumbs.db
 
-# Generated dataset caches (reproduce via `python benchmarks/prepare_datasets.py`)
+# Generated dataset caches (reproduce via `python benchmarks/prepare_datasets.py`
+# and `python benchmarks/export_interactions.py`)
 benchmarks/data/*.npz
+benchmarks/data/*.rcr
+
+# Rust
+rust/target/
