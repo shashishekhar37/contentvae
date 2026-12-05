@@ -33,6 +33,19 @@ pub fn ndcg_at_k(hits: &[bool], n_pos: usize, k: usize) -> f64 {
     }
 }
 
+/// Mean NDCG and Recall over the users Cornac actually scores.
+#[derive(Clone, Debug)]
+pub struct RankingReport {
+    pub k: usize,
+    pub ndcg: f64,
+    pub recall: f64,
+    pub eval_users: usize,
+    pub n_users: usize,
+    pub n_items: usize,
+    pub train_pairs: usize,
+    pub test_pairs: usize,
+}
+
 pub fn recall_at_k(hits: &[bool], n_pos: usize) -> f64 {
     if n_pos == 0 {
         0.0

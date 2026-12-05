@@ -25,5 +25,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
-      - name: Test the MostPop parity core
+      - name: Install LAPACK
+        run: sudo apt-get update && sudo apt-get install -y liblapack3 libblas3
+      - name: Test the recommender core
         run: cargo test --manifest-path rust/Cargo.toml

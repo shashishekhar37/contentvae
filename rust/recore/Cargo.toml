@@ -2,10 +2,14 @@
 name = "recore"
 version = "0.1.0"
 edition = "2021"
-description = "Cornac-compatible interaction splits, MostPop, and top-N metrics"
+description = "Cornac-compatible interaction splits, MostPop, EASE, and top-N metrics"
 license = "Apache-2.0"
 publish = false
 
 [[bin]]
 name = "recore-mostpop"
 path = "src/bin/mostpop.rs"
+
+[[bin]]
+name = "recore-ease"
+path = "src/bin/ease.rs"

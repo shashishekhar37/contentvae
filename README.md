@@ -268,19 +268,21 @@ contentvae/
 
 ---
 
-## Rust MostPop parity
+## Rust recommender core
 
-`rust/recore` is the start of a Rust experiment core. It loads the filtered interaction list, reproduces Cornac's seeded 80/20 `RatioSplit` (`numpy.random.RandomState`), fits MostPop, and scores NDCG@10 and Recall@10 with Cornac's metric formulas. Ties break toward the lower item index.
+`rust/recore` loads the filtered interaction list and reproduces Cornac's seeded 80/20 `RatioSplit` (`numpy.random.RandomState`). MostPop and EASE (`posB=False`, λ = 500 and the benchmark's auto λ) then score NDCG@10 and Recall@10 with Cornac's metric formulas. EASE builds `XᵀX` from each user's item list, so the user-item matrix stays sparse, and inverts `XᵀX + λI` with LAPACK. The crate links `liblapack.so.3` and `libblas.so.3`.
 
 ```bash
 python benchmarks/export_interactions.py
 cargo run --manifest-path rust/Cargo.toml --release --bin recore-mostpop -- \
   --check --data-dir benchmarks/data --runs results/benchmarks/runs
+cargo run --manifest-path rust/Cargo.toml --release --bin recore-ease -- \
+  --check --data-dir benchmarks/data --runs results/benchmarks/runs
 ```
 
-`export_interactions.py` uses `benchmarks/data/<name>.npz` when that cache already exists, and otherwise rebuilds the same text join and core filter as `prepare_datasets.py` without encoding embeddings. The checker passes when every seed is within 0.0005 of the published warm-start NDCG@10. MovieLens 1M matches the published 4 decimals on all five seeds. CiteULike matches four seeds; seed 1 moves by 0.0001 because Cornac breaks popularity ties with `np.argpartition`. A fresh Cornac 3.3.1 run on MovieLens 100K itself sits about 0.0003 below the published per-seed values, so those rows are inside the tolerance without landing on the same rounded thousandth.
+`export_interactions.py` uses `benchmarks/data/<name>.npz` when that cache already exists, and otherwise rebuilds the same text join and core filter as `prepare_datasets.py` without encoding embeddings. A checker passes when every seed is within 0.0005 of the published warm-start NDCG@10. MostPop ties break toward the lower item index; Cornac uses `np.argpartition`, which moves one CiteULike seed by 0.0001. A fresh Cornac 3.3.1 run on MovieLens 100K MostPop itself sits about 0.0003 below the published per-seed values. EASE matches all 30 published checks (λ = 500 and the computed auto λ of 33.7, 66.4, and 246.8, five seeds, three datasets). The largest gap to the published four-decimal NDCG@10 is 0.00005.
 
-Unit tests for the generator, the split, and a tie-free Cornac fixture do not need the datasets:
+Unit tests for the generator, the split, the MostPop fixture, and the EASE weight matrix do not need the datasets:
 
 ```bash
 cargo test --manifest-path rust/Cargo.toml

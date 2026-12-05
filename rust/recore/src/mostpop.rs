@@ -16,24 +16,13 @@
 //! stable rule across NumPy versions. On these benchmarks the two rules move
 //! NDCG@10 by about 0.0001 when a user's cutoff sits inside a popularity tie.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 
-use crate::metrics::{ndcg_at_k, recall_at_k};
+use crate::indexed::{index_split, IndexedSplit};
+use crate::metrics::{ndcg_at_k, recall_at_k, RankingReport};
 use crate::split::ratio_split;
 use crate::Error;
 use crate::Interactions;
-
-#[derive(Clone, Debug)]
-pub struct RankingReport {
-    pub k: usize,
-    pub ndcg: f64,
-    pub recall: f64,
-    pub eval_users: usize,
-    pub n_users: usize,
-    pub n_items: usize,
-    pub train_pairs: usize,
-    pub test_pairs: usize,
-}
 
 /// 80/20 `RatioSplit` at `seed`, then MostPop at `k`.
 pub fn evaluate_mostpop(
@@ -63,83 +52,6 @@ pub fn evaluate_split(
     }
     let indexed = index_split(train, test)?;
     rank_mostpop(&indexed, k)
-}
-
-struct IndexedSplit {
-    train_items: Vec<Vec<u32>>,
-    test_items: Vec<Vec<u32>>,
-    popularity: Vec<u32>,
-    train_pairs: usize,
-    test_pairs: usize,
-}
-
-fn index_split(train: &[(u32, u32)], test: &[(u32, u32)]) -> Result<IndexedSplit, Error> {
-    let mut user_index: HashMap<u32, u32> = HashMap::new();
-    let mut item_index: HashMap<u32, u32> = HashMap::new();
-    let mut seen_train: HashSet<(u32, u32)> = HashSet::new();
-    let mut train_pairs: Vec<(u32, u32)> = Vec::new();
-
-    for &(user, item) in train {
-        if !seen_train.insert((user, item)) {
-            continue;
-        }
-        let user_idx = intern(&mut user_index, user);
-        let item_idx = intern(&mut item_index, item);
-        train_pairs.push((user_idx, item_idx));
-    }
-    if train_pairs.is_empty() {
-        return Err(Error::Split("training split is empty".into()));
-    }
-
-    let mut seen_test: HashSet<(u32, u32)> = HashSet::new();
-    let mut test_pairs: Vec<(u32, u32)> = Vec::new();
-    for &(user, item) in test {
-        if !user_index.contains_key(&user) || !item_index.contains_key(&item) {
-            continue;
-        }
-        if !seen_test.insert((user, item)) {
-            continue;
-        }
-        test_pairs.push((user_index[&user], item_index[&item]));
-    }
-    if test_pairs.is_empty() {
-        return Err(Error::Split(
-            "test split is empty after dropping unknown users and items".into(),
-        ));
-    }
-
-    let n_users = user_index.len();
-    let n_items = item_index.len();
-    let mut train_items = vec![Vec::new(); n_users];
-    let mut popularity = vec![0u32; n_items];
-    for &(user, item) in &train_pairs {
-        train_items[user as usize].push(item);
-        popularity[item as usize] += 1;
-    }
-    for items in &mut train_items {
-        items.sort_unstable();
-    }
-    let mut test_items = vec![Vec::new(); n_users];
-    for &(user, item) in &test_pairs {
-        test_items[user as usize].push(item);
-    }
-
-    Ok(IndexedSplit {
-        train_items,
-        test_items,
-        popularity,
-        train_pairs: train_pairs.len(),
-        test_pairs: test_pairs.len(),
-    })
-}
-
-fn intern(map: &mut HashMap<u32, u32>, id: u32) -> u32 {
-    if let Some(&idx) = map.get(&id) {
-        return idx;
-    }
-    let idx = map.len() as u32;
-    map.insert(id, idx);
-    idx
 }
 
 fn rank_mostpop(split: &IndexedSplit, k: usize) -> Result<RankingReport, Error> {
